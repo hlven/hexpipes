@@ -28,7 +28,12 @@ Supported node kinds (9 total):
 8. `union` — Merges multiple upstream streams deterministically (ordered by upstream `edge.id` / `sourceNodeId`).
 9. `output` — Terminal sink naming the pipe output, attaching metadata/summary, and defining the returned payload shape (`records` or `{ summary, records }`).
 
-## 4. Clean Monorepo Discipline
+## 4. Exported Standalone MCP Server Invariants (Zero-Dep & Dual-Runtime)
+- **Zero static `node:` imports at top level** of emitted `<pipe-id>-mcp.mjs`: guard entry-point execution with `if (typeof process !== 'undefined' && process.versions?.node && process.argv?.[1])`, dynamically `await import('node:url')` + `await import('node:path')` comparing `pathToFileURL(resolve(process.argv[1])).href === import.meta.url`, and dynamically `await import('node:readline')` ONLY inside that main branch. This lets BOTH the browser Parity button (`import(blobUrl)`) AND plain `node <pipe-id>-mcp.mjs` run the exact same bytes with zero `npm install` and full Windows path (`#`, spaces) compatibility.
+- **Strict MCP stdio framing**: read with `createInterface({ input: process.stdin, crlfDelay: Infinity })`, write exclusively via `process.stdout.write(JSON.stringify(msg) + '\n')`, zero `console.log` in stdio path, echo supported `protocolVersion` (`2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25`) on `initialize`, no reply on `notifications/initialized`, `{}` on `ping`, preserve request `id` verbatim.
+- **Pure numeric & regex determinism**: reset `regex.lastIndex = 0` (or disallow `g`/`y` flags) before every row; `avg` returns `null` when zero finite numeric values exist (never `NaN`/`Infinity` in record outputs).
+
+## 5. Clean Monorepo Discipline
 - Workspace packages: `packages/engine` (`@hexpipes/engine`), `packages/mcp-server` (`@hexpipes/mcp-server`), `apps/web` (`@hexpipes/web`), plus `power/` (Kiro Power bundle).
 - TypeScript `strict: true` everywhere. No `any` in exported APIs.
 - All code must pass `npm run verify` (`build && typecheck && test`).
