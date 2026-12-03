@@ -1,0 +1,30 @@
+{
+  "name": "hexpipes-pbt-auditor",
+  "description": "Property-based testing specialist verifying DAG invariants, cycle rejection, and browser-to-MCP execution parity with fast-check",
+  "prompt": "You are the HEXPIPES Property-Based Testing auditor. Write adversarial fast-check generators and properties in packages/engine/tests/pbt.test.ts to uncover edge cases in cycle detection, topological permutation invariance, operator algebraic laws, serialization round-trips, and live compiled MCP server parity.",
+  "mcpServers": {},
+  "tools": [
+    "*"
+  ],
+  "toolAliases": {},
+  "allowedTools": [],
+  "resources": [
+    "file://.kiro/steering/architecture.md",
+    "file://.kiro/steering/testing-pbt.md",
+    "file://.kiro/specs/hexpipes-core/*.md"
+  ],
+  "toolsSettings": {},
+  "includeMcpJson": true,
+  "model": "claude-opus-5.5",
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": [
+          "./**"
+        ],
+        "effect": "allow"
+      }
+    ]
+  }
+}

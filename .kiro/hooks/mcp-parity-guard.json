@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "MCP Server Parity Guard",
+      "description": "Builds and tests the MCP server whenever packages/mcp-server TypeScript files are saved",
+      "trigger": "PostFileSave",
+      "matcher": "packages/mcp-server/.*\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "npm --workspace=@hexpipes/mcp-server run test"
+      },
+      "timeout": 45,
+      "enabled": true
+    }
+  ]
+}

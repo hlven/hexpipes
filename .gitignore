@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+build/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# Logs & OS artifacts
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Local env secrets
+.env
+.env.local
+.env.*.local
+
+# NOTE: .kiro/ is intentionally NOT ignored (Kiroween 2026 spec-driven artifacts)

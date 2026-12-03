@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Engine PBT & Unit Guard",
+      "description": "Runs fast-check property-based and unit tests whenever engine TypeScript sources change",
+      "trigger": "PostFileSave",
+      "matcher": "packages/engine/.*\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "npm --workspace=@hexpipes/engine run test"
+      },
+      "timeout": 45,
+      "enabled": true
+    }
+  ]
+}

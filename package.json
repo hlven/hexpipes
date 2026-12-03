@@ -1,0 +1,29 @@
+{
+  "name": "hexpipes",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Yahoo! Pipes resurrected as a browser-native deterministic dataflow studio and MCP server compiler for AI agents.",
+  "license": "MIT",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "npm --workspace=@hexpipes/web run dev",
+    "build:engine": "npm --workspace=@hexpipes/engine run build",
+    "build:mcp": "npm --workspace=@hexpipes/mcp-server run build",
+    "build:web": "npm --workspace=@hexpipes/web run build",
+    "build": "npm run build:engine && npm run build:mcp && npm run build:web",
+    "test:engine": "npm --workspace=@hexpipes/engine run test",
+    "test:pbt": "npm --workspace=@hexpipes/engine run test:pbt",
+    "test:mcp": "npm --workspace=@hexpipes/mcp-server run test",
+    "test": "npm run test:engine && npm run test:mcp",
+    "typecheck": "npm --workspace=@hexpipes/engine run typecheck && npm --workspace=@hexpipes/mcp-server run typecheck && npm --workspace=@hexpipes/web run typecheck",
+    "mcp:start": "node packages/mcp-server/dist/index.js",
+    "verify": "npm run build && npm run typecheck && npm run test"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

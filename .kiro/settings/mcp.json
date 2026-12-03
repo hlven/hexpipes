@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "hexpipes": {
+      "command": "node",
+      "args": [
+        "packages/mcp-server/dist/index.js"
+      ],
+      "disabled": false,
+      "autoApprove": [
+        "list_pipes",
+        "inspect_pipe",
+        "run_pipe",
+        "validate_pipe",
+        "compile_pipe_to_mcp"
+      ]
+    }
+  }
+}

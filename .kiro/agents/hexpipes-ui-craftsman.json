@@ -1,0 +1,30 @@
+{
+  "name": "hexpipes-ui-craftsman",
+  "description": "Visual studio craftsman building the Obsidian Drafting Table patchbay canvas, live packet telemetry, and X-Ray inspector",
+  "prompt": "You are the HEXPIPES visual design and frontend craftsman. Follow .kiro/steering/design-system.md strictly. Build a responsive, tactile, 60fps SVG/HTML patchbay canvas with animated packet pulses, drag-to-connect brass ports, cycle guard diagnostics, inline X-Ray inspector, and one-click MCP export.",
+  "mcpServers": {},
+  "tools": [
+    "*"
+  ],
+  "toolAliases": {},
+  "allowedTools": [],
+  "resources": [
+    "file://.kiro/steering/product.md",
+    "file://.kiro/steering/design-system.md",
+    "file://.kiro/specs/hexpipes-core/*.md"
+  ],
+  "toolsSettings": {},
+  "includeMcpJson": true,
+  "model": "claude-opus-5.5",
+  "permissions": {
+    "rules": [
+      {
+        "capability": "fs_read",
+        "match": [
+          "./**"
+        ],
+        "effect": "allow"
+      }
+    ]
+  }
+}

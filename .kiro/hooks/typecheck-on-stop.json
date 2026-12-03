@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Workspace Typecheck Gate",
+      "description": "Verifies strict TypeScript compilation across engine, mcp-server, and web app when an agent turn finishes",
+      "trigger": "Stop",
+      "action": {
+        "type": "command",
+        "command": "npm run typecheck"
+      },
+      "timeout": 60,
+      "enabled": true
+    }
+  ]
+}
