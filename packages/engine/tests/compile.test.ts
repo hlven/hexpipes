@@ -1,0 +1,215 @@
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import {
+  compareOutputs,
+  compileStandaloneMcpServer,
+  deriveInputSchema,
+  executePipe,
+  extractRunnerModule,
+  parityCheck,
+  serializePipe,
+} from "../src/index.js";
+import type { CompiledMcpArtifact, ExecutionResult, Json, PipeGraph } from "../src/index.js";
+import { edge, graphOf, triageGraph } from "./fixtures.js";
+
+type ServerModule = {
+  runPipe: (graph: PipeGraph, params?: unknown) => ExecutionResult;
+  GRAPH: PipeGraph;
+  TOOL_NAME: string;
+  handleMcpMessage: (message: unknown) => { [key: string]: Json } | null;
+};
+
+function compile(graph: PipeGraph = triageGraph()): CompiledMcpArtifact {
+  const result = compileStandaloneMcpServer(graph);
+  if (!result.ok) throw new Error("compile failed: " + JSON.stringify(result.errors));
+  return result.artifact;
+}
+
+async function importSource<T>(source: string): Promise<T> {
+  return (await import("data:text/javascript;base64," + Buffer.from(source, "utf8").toString("base64"))) as T;
+}
+
+describe("compileStandaloneMcpServer", () => {
+  const artifact = compile();
+  const server = artifact.files.standaloneServer.contents;
+
+  it("names files after the pipe id and orders the zip manifest", () => {
+    expect(artifact.toolName).toBe("github_issue_triage");
+    expect(artifact.zipManifest.map((f) => f.path)).toEqual([
+      "github-issue-triage-mcp.mjs",
+      "github-issue-triage.hexpipe.json",
+      ".kiro/settings/mcp.json",
+      "power/POWER.md",
+      "power/mcp.json",
+    ]);
+    expect(artifact.files.pipeJson.contents).toBe(serializePipe(triageGraph()));
+    expect(artifact.inputSchema).toEqual(deriveInputSchema(triageGraph()));
+  });
+
+  it("emits no static imports, no node: import outside the entry guard, and no eval", () => {
+    expect(server.startsWith("#!/usr/bin/env node\n")).toBe(true);
+    expect(server).not.toMatch(/^\s*import[\s{*]/m);
+    expect(server).not.toMatch(/\beval\s*\(/);
+    expect(server).not.toMatch(/new\s+Function\s*\(/);
+    const nodeImports = [...server.matchAll(/import\("(node:[a-z]+)"\)/g)].map((m) => m[1]);
+    expect(nodeImports.sort()).toEqual(["node:fs", "node:path", "node:readline", "node:url"]);
+    const guard = server.indexOf("if (typeof process !== \"undefined\" && process.versions?.node && process.argv?.[1])");
+    expect(guard).toBeGreaterThan(0);
+    expect(server.search(/["']node:/)).toBeGreaterThan(guard);
+    expect(server).toContain("createInterface({ input: process.stdin, crlfDelay: Infinity })");
+    expect(server).not.toContain("console.log");
+  });
+
+  it("writes matching Kiro snippet and Power mcp.json", () => {
+    const expected = { mcpServers: { "github-issue-triage": { command: "node", args: ["github-issue-triage-mcp.mjs"] } } };
+    expect(JSON.parse(artifact.files.kiroMcpSnippet.contents)).toEqual(expected);
+    expect(artifact.files.powerMcpJson.contents).toBe(artifact.files.kiroMcpSnippet.contents);
+  });
+
+  it("writes POWER.md with the tool name, a param table row per param, and a kiro-cli example", () => {
+    const md = artifact.files.powerMd.contents;
+    expect(md).toContain("# Test pipe");
+    expect(md).toContain("`github_issue_triage`");
+    expect(md).toContain('| `limit` | number | `10` | any | Max issues |');
+    expect(md).toContain('| `state` | string | `"open"` | `"open"`, `"closed"` | Issue state |');
+    expect(md).toContain("kiro-cli chat");
+  });
+
+  it("returns validation errors and no artifact for an invalid graph", () => {
+    const g = triageGraph();
+    const result = compileStandaloneMcpServer({ ...g, edges: [...g.edges, edge("loop", "sort-1", "sort-1")] });
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.errors.map((e) => e.code)).toContain("CYCLE_DETECTED");
+  });
+
+  it("is byte-for-byte deterministic", () => {
+    expect(compile()).toEqual(artifact);
+    expect(compile().files.standaloneServer.contents).toBe(server);
+  });
+
+  it("imports as a module without starting stdio and matches executePipe", async () => {
+    const mod = await importSource<ServerModule>(server);
+    for (const params of [{}, { state: "closed" }, { limit: 1 }]) {
+      expect(mod.runPipe(mod.GRAPH, params).output).toEqual(executePipe(triageGraph(), params).output);
+      expect(parityCheck(triageGraph(), params, mod.runPipe(mod.GRAPH, params).output).parity).toBe(true);
+    }
+  });
+
+  it("extractRunnerModule yields browser-safe ESM exporting runPipe and GRAPH", async () => {
+    const runnerModule = extractRunnerModule(server);
+    expect(runnerModule).not.toMatch(/["']node:/);
+    expect(runnerModule).not.toContain("process");
+    expect(runnerModule).toMatch(/export \{ runPipe, GRAPH \};\n$/);
+    const mod = await importSource<ServerModule>(runnerModule);
+    expect(mod.runPipe(mod.GRAPH, { limit: 2 }).output).toEqual(executePipe(triageGraph(), { limit: 2 }).output);
+    expect(() => extractRunnerModule("const x = 1;")).toThrow();
+  });
+});
+
+describe("standalone server protocol (in-process)", () => {
+  const graph = graphOf(
+    [
+      { id: "src", kind: "source", config: { records: [{ v: 1 }, { v: 2 }, { v: 3 }] } },
+      { id: "p", kind: "param", config: { name: "min", type: "number", default: 2, description: "Minimum v" } },
+      { id: "f", kind: "filter", config: { combinator: "and", predicates: [{ field: "v", op: "gte", value: "{{min}}" }] } },
+      { id: "out", kind: "output", config: { name: "o", shape: "records" } },
+    ],
+    [edge("e1", "src", "f"), edge("e2", "f", "out")],
+    "demo.pipe",
+  );
+  const loaded = importSource<ServerModule>(compile(graph).files.standaloneServer.contents);
+
+  it("answers initialize, ping, tools/list and tools/call", async () => {
+    const { handleMcpMessage, TOOL_NAME } = await loaded;
+    expect(TOOL_NAME).toBe("demo_pipe");
+    const init = handleMcpMessage({ jsonrpc: "2.0", id: "abc", method: "initialize", params: { protocolVersion: "2025-03-26" } });
+    expect(init).toEqual({
+      jsonrpc: "2.0",
+      id: "abc",
+      result: {
+        protocolVersion: "2025-03-26",
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: { name: "demo.pipe", version: "1.0.0" },
+      },
+    });
+    const future = handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "1999-01-01" } });
+    expect((future?.result as { protocolVersion: string }).protocolVersion).toBe("2025-11-25");
+    expect(handleMcpMessage({ jsonrpc: "2.0", method: "notifications/initialized" })).toBeNull();
+    expect(handleMcpMessage({ jsonrpc: "2.0", id: 0, method: "ping" })).toEqual({ jsonrpc: "2.0", id: 0, result: {} });
+    expect(handleMcpMessage({ jsonrpc: "2.0", id: 2, method: "tools/list" })).toEqual({
+      jsonrpc: "2.0",
+      id: 2,
+      result: { tools: [{ name: "demo_pipe", description: graph.description, inputSchema: deriveInputSchema(graph) }] },
+    });
+    const call = handleMcpMessage({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "demo_pipe", arguments: { min: 3 } } });
+    const text = ((call?.result as { content: { text: string }[] }).content[0] as { text: string }).text;
+    expect(JSON.parse(text)).toEqual(executePipe(graph, { min: 3 }).output);
+  });
+
+  it("reports tool and method failures", async () => {
+    const { handleMcpMessage } = await loaded;
+    const isError = (msg: unknown): boolean => (handleMcpMessage(msg)?.result as { isError?: boolean } | undefined)?.isError === true;
+    expect(isError({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "nope" } })).toBe(true);
+    expect(isError({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "demo_pipe", arguments: { min: "x" } } })).toBe(true);
+    expect(isError({ jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "demo_pipe", arguments: { extra: 1 } } })).toBe(true);
+    expect(handleMcpMessage({ jsonrpc: "2.0", id: 7, method: "resources/list" })).toEqual({
+      jsonrpc: "2.0",
+      id: 7,
+      error: { code: -32601, message: "Method not found: resources/list" },
+    });
+  });
+});
+
+describe("standalone server over stdio", () => {
+  // A directory name with a space and '#' exercises the Windows-safe entry guard.
+  const dir = mkdtempSync(join(tmpdir(), "hexpipes cli #"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  it("runs with plain node and speaks newline-delimited JSON-RPC", async () => {
+    const artifact = compile();
+    const file = join(dir, artifact.files.standaloneServer.name);
+    writeFileSync(file, artifact.files.standaloneServer.contents, "utf8");
+    const child = spawn(process.execPath, [file], { stdio: ["pipe", "pipe", "pipe"] });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString("utf8")));
+    child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString("utf8")));
+    const lines = [
+      JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } }),
+      JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
+      "this is not json",
+      JSON.stringify({ jsonrpc: "2.0", id: 2, method: "ping" }),
+      JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "github_issue_triage", arguments: { limit: 2 } } }),
+    ];
+    child.stdin.end(lines.join("\r\n") + "\r\n");
+    const code = await new Promise<number | null>((resolve) => child.on("close", resolve));
+    expect(code).toBe(0);
+    expect(stderr).toContain("MCP server ready");
+    const replies = stdout.trim().split("\n").map((l) => JSON.parse(l) as { id: Json; result?: Json; error?: { code: number } });
+    expect(replies.map((r) => r.id)).toEqual([1, null, 2, 3]);
+    expect((replies[0]?.result as { protocolVersion: string }).protocolVersion).toBe("2025-06-18");
+    expect(replies[1]?.error?.code).toBe(-32700);
+    expect(replies[2]?.result).toEqual({});
+    const text = ((replies[3]?.result as { content: { text: string }[] }).content[0] as { text: string }).text;
+    expect(JSON.parse(text)).toEqual(executePipe(triageGraph(), { limit: 2 }).output);
+  }, 20000);
+});
+
+describe("compareOutputs", () => {
+  it("reports parity with a hash, or the first differing JSON pointer", () => {
+    const a = { summary: { n: 1 }, records: [{ x: 1 }, { x: 2 }] };
+    const same = compareOutputs(a, { records: [{ x: 1 }, { x: 2 }], summary: { n: 1 } });
+    expect(same.parity).toBe(true);
+    expect(compareOutputs(a, { summary: { n: 1 }, records: [{ x: 1 }, { x: 3 }] })).toEqual({
+      parity: false,
+      firstDifferingPath: "/records/1/x",
+    });
+    expect(compareOutputs(a, { summary: { n: 1 }, records: [{ x: 1 }] })).toEqual({ parity: false, firstDifferingPath: "/records/1" });
+    expect(compareOutputs([1], { a: 1 })).toEqual({ parity: false, firstDifferingPath: "" });
+    expect(compareOutputs({ "a/b": 1 }, { "a/b": 2 })).toEqual({ parity: false, firstDifferingPath: "/a~1b" });
+  });
+});

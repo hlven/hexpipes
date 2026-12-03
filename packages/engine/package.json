@@ -11,10 +11,11 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run",
-    "test:pbt": "vitest run tests/pbt.test.ts"
+    "generate:runner": "node scripts/bundle-runner.mjs",
+    "build": "node scripts/bundle-runner.mjs && tsc -p tsconfig.json",
+    "typecheck": "node scripts/bundle-runner.mjs && tsc -p tsconfig.json --noEmit",
+    "test": "node scripts/bundle-runner.mjs && vitest run",
+    "test:pbt": "node scripts/bundle-runner.mjs && vitest run tests/pbt.test.ts"
   },
   "devDependencies": {
     "fast-check": "^3.23.2",

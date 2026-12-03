@@ -6,48 +6,48 @@ The plan builds HEXPIPES bottom-up in TypeScript (strict). It starts with the pu
 
 ## Tasks
 
-- [ ] 1. Engine foundation: types and JSON/path helpers
-  - [ ] 1.1 Define the PipeGraph v1 type model and public entry point
+- [x] 1. Engine foundation: types and JSON/path helpers
+  - [x] 1.1 Define the PipeGraph v1 type model and public entry point
     - Create `packages/engine/src/types.ts` with `PipeGraph`, `NodeKind`, `NODE_KINDS` (the 9 kinds as a readonly tuple), `PipeEdge`, `CanvasPosition`, `Record`, `Json`, `RecordStream`, the `PipeNode` discriminated union and all 9 node variants, `TransformOp`, `MathExpr`/`MathOperand`/`MathOp`, `Aggregation`/`AggKind`, `Predicate`/`PredicateOp`, `SAMPLE_SIZE = 5`, `ExecutionResult`, `NodeTrace`, `EdgeTrace`, `ValidationErrorCode`, `ValidationError`, `CycleError`, `SerializeError`, `DeserializeResult`, `CompiledMcpArtifact`, `CompileResult`, `JsonSchemaObject`, `JsonSchemaProperty`, `RuntimeParams`, `ParityReport`
     - Give `UnionNode.config` the plain type `{ [key: string]: never }` instead of the conditional type sketched in design.md
     - Create `packages/engine/src/index.ts` re-exporting the types; no `any` in any exported signature
     - _Requirements: 1.1, 1.2, 20.4_
 
-  - [ ] 1.2 Implement field-path and JSON helpers
+  - [x] 1.2 Implement field-path and JSON helpers
     - Create `packages/engine/src/paths.ts` with `getFieldPath(record, path)` (dot segments, numeric array indices, `undefined` for missing, distinct from stored `null`) and `setFieldPath(record, path, value)` returning a new record (structural clone, input never mutated)
     - Create `packages/engine/src/json.ts` with `deepEqual` (arrays ordered, object keys compared as sets), `cmp` (deterministic ordering of numbers, strings, booleans, `null`), `asString`, `stableStringify` (sorted keys), and a pure synchronous `hashJson` (FNV-1a over `stableStringify`) usable in browser and Node
     - Keep both modules free of imports with side effects so they can be bundled into `RUNNER_SOURCE`
     - _Requirements: 4.5, 8.2, 12.3_
 
-  - [ ]* 1.3 Write unit tests for path and JSON helpers
+  - [x]* 1.3 Write unit tests for path and JSON helpers
     - `packages/engine/tests/paths.test.ts`: nested objects, `labels.0.name` array indexing, missing vs `null`, `setFieldPath` creates intermediates and does not mutate input, `deepEqual` key-order independence
     - _Requirements: 4.5, 8.2_
 
 - [ ] 2. Validation, topology, and cycle detection
-  - [ ] 2.1 Implement deterministic Kahn topological sort
+  - [x] 2.1 Implement deterministic Kahn topological sort
     - Create `packages/engine/src/topo.ts` with `kahnSort(graph)` using a lexicographically sorted ready set and sorted adjacency, as in design.md
     - _Requirements: 4.1, 4.2_
 
-  - [ ] 2.2 Implement canonical cycle detection with closed path extraction
+  - [x] 2.2 Implement canonical cycle detection with closed path extraction
     - Add `detectCycle(graph): string[] | null` to `topo.ts`: self-loops first (`[x, x]`), then Tarjan SCC to restrict the search, iterative three-color DFS over sorted node ids and sorted neighbors, normalize each found cycle by rotating to its smallest id, and pick the lexicographically smallest normalized cycle
     - Add `formatCycleMessage(path)` producing `Cycle detected: a -> b -> a`
     - _Requirements: 3.2, 3.3, 3.4, 3.5_
 
-  - [ ] 2.3 Implement the guarded regex compiler
+  - [x] 2.3 Implement the guarded regex compiler
     - Create `packages/engine/src/predicate.ts` with `compileRegexGuarded(pattern)` returning `{ ok: true, regex } | { ok: false, message }`: reject patterns longer than 256 characters, wrap `new RegExp` in try/catch, never throw
     - Add a `RegexCache` that returns pre-validated `RegExp` instances keyed by pattern
     - _Requirements: 8.3, 8.4, 20.2_
 
-  - [ ] 2.4 Implement parameter reference scanning and interpolation
+  - [x] 2.4 Implement parameter reference scanning and interpolation
     - Create `packages/engine/src/interpolate.ts` with `collectParamRefs(config)` (every `{{name}}` token in nested string values) and `resolveParamRefs(config, values)`: a whole-string single token keeps the typed value; an embedded token substitutes the string form; substitution is literal and never evaluated
     - _Requirements: 7.1, 7.2, 7.4, 7.5_
 
-  - [ ] 2.5 Implement `validateGraph`
+  - [x] 2.5 Implement `validateGraph`
     - Create `packages/engine/src/validate.ts` running rules in the design's stable order: `UNKNOWN_NODE_KIND` → `DUPLICATE_NODE_ID` → `DUPLICATE_EDGE_ID` → `DANGLING_EDGE` → `OUTPUT_COUNT` → `INVALID_INPUT_PORT` → `INPUT_ARITY` → `INVALID_CONFIG` (per-kind structural schema, including `source.records` being an array of objects; message names the failing field) → `DUPLICATE_PARAM_NAME` → `UNKNOWN_PARAM` (with `nodeId`) → `INVALID_REGEX` (engine message, `nodeId`) → `CYCLE_DETECTED` (using `detectCycle`, sets `cyclePath` and formatted message)
     - Return an empty list for structurally valid graphs; never throw
     - _Requirements: 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 1.10, 1.11, 3.1, 3.3, 3.4, 6.2, 6.7, 7.4, 8.3, 8.4_
 
-  - [ ]* 2.6 Write unit tests for validator error codes
+  - [x]* 2.6 Write unit tests for validator error codes
     - `packages/engine/tests/validate.test.ts`: one hand-written malformed graph per error code, the exact `Cycle detected: a -> b -> a` message, self-loop and 2-cycle examples, and a multi-cycle graph whose reported cycle is unchanged across reversed `nodes[]`/`edges[]`
     - _Requirements: 1.3–1.11, 3.2, 3.4, 3.5, 6.2, 6.7, 7.4, 8.3, 8.4_
 
@@ -67,36 +67,36 @@ The plan builds HEXPIPES bottom-up in TypeScript (strict). It starts with the pu
     - Inject a back-edge `u -> v` into a `genDag`; assert `cyclePath[0] === cyclePath.at(-1)` and every consecutive pair is an edge of the modified graph
 
 - [ ] 3. Safe evaluator and operators
-  - [ ] 3.1 Implement structured predicate evaluation
+  - [x] 3.1 Implement structured predicate evaluation
     - Add `evaluatePredicate(record, predicate, regexCache)` to `predicate.ts` covering the 12 operators exactly as in design.md, with no code evaluation
     - _Requirements: 8.2, 4.6_
 
-  - [ ] 3.2 Implement the `filter` operator
+  - [x] 3.2 Implement the `filter` operator
     - `packages/engine/src/operators/filter.ts`: input-order records passing predicates under `and`/`or`
     - _Requirements: 8.1_
 
-  - [ ] 3.3 Implement the `transform` operator
+  - [x] 3.3 Implement the `transform` operator
     - `packages/engine/src/operators/transform.ts`: `pick`, `omit`, `rename`, `template` (`{{field.path}}` literal substitution), `math` (structured tree over the 11 ops; divide-by-zero or non-numeric operand writes `null`), `lowercase`, `uppercase`, `coalesce` (first non-`undefined`/non-`null`), `parseNumber` (`null` when not finite); one output per input, ops applied in declared order, inputs untouched
     - _Requirements: 8.5, 8.6, 8.7, 4.5_
 
-  - [ ] 3.4 Implement the `dedupe` operator
+  - [x] 3.4 Implement the `dedupe` operator
     - `packages/engine/src/operators/dedupe.ts`: one record per distinct value (compared with `stableStringify`), `keep: first | last`, emitted in order of the kept records' input positions
     - _Requirements: 8.8_
 
-  - [ ] 3.5 Implement the `sort` operator
+  - [x] 3.5 Implement the `sort` operator
     - `packages/engine/src/operators/sort.ts`: stable sort by field and direction using `cmp`, missing values last in both directions, optional `limit` truncation
     - _Requirements: 8.10_
 
-  - [ ] 3.6 Implement the `group` operator
+  - [x] 3.6 Implement the `group` operator
     - `packages/engine/src/operators/group.ts`: one record per key in first-appearance order with `count`, `sum`, `avg`, `min`, `max`, `first`, `collect`
     - _Requirements: 8.13_
 
-  - [ ] 3.7 Implement the `union` and `output` operators
+  - [x] 3.7 Implement the `union` and `output` operators
     - `packages/engine/src/operators/union.ts`: concatenate incoming streams ordered by ascending incoming edge id
     - `packages/engine/src/operators/output.ts`: `records` shape returns the stream; `summary` shape returns `{ summary: { name, count, ...metadata }, records }`
     - _Requirements: 8.15, 8.17, 8.18_
 
-  - [ ]* 3.8 Write unit tests for operator edge cases
+  - [x]* 3.8 Write unit tests for operator edge cases
     - `packages/engine/tests/operators.test.ts`: each predicate op, math divide-by-zero → `null`, sort missing-value placement, dedupe `first` vs `last`, template tokens, coalesce fallthrough, group aggregations, summary output shape
     - _Requirements: 8.1–8.8, 8.10, 8.13, 8.15, 8.17, 8.18_
 
@@ -113,20 +113,20 @@ The plan builds HEXPIPES bottom-up in TypeScript (strict). It starts with the pu
     - **Validates: Requirements 8.14, 8.16**
 
 - [ ] 4. Pure runner and traced executor
-  - [ ] 4.1 Implement the pure runner `runPipe`
+  - [x] 4.1 Implement the pure runner `runPipe`
     - `packages/engine/src/runner.ts`: `runPipe(graph, params, clock?)` with an optional injected `clock: () => number` (absent → `durationMs: 0`); resolves param values (runtime value or `default`) and returns `PARAM_TYPE_MISMATCH` / `PARAM_ENUM_MISMATCH` naming the parameter; interpolates `{{name}}` refs; makes directly wired param values available under the param `name`; runs nodes in `kahnSort` order; builds one `NodeTrace` per node (`inCount`, `outCount`, `droppedCount = max(0, in - out)`, `sampleIn`/`sampleOut` of `SAMPLE_SIZE`, `records`) and one `EdgeTrace` per edge; catches operator exceptions as `NODE_RUNTIME_ERROR` with `nodeId`, keeping traces of completed nodes and `output: null`
     - Import only pure modules (`types`, `paths`, `json`, `topo`, `predicate`, `interpolate`, `operators/*`); no I/O, no timers, no globals
     - _Requirements: 4.1, 4.2, 4.5, 4.7, 4.8, 5.1, 5.2, 5.3, 5.6, 5.7, 5.8, 6.1, 6.3, 6.4, 6.5, 6.6, 7.1, 7.2, 7.3, 20.3_
 
-  - [ ] 4.2 Implement `executePipe`
+  - [x] 4.2 Implement `executePipe`
     - `packages/engine/src/execute.ts`: run `validateGraph`; on errors return `{ output: null, errors, order: [], nodeTraces: {}, edgeTraces: {} }` (cycle case included); otherwise call `runPipe` with a `performance.now` clock; never throw
     - _Requirements: 3.1, 3.6, 5.5, 5.9_
 
-  - [ ] 4.3 Export the executor surface
+  - [x] 4.3 Export the executor surface
     - Update `packages/engine/src/index.ts` to export `validateGraph`, `kahnSort`, `executePipe`, `deriveInputSchema`, `serializePipe`, `deserializePipe`
     - _Requirements: 1.11, 4.1_
 
-  - [ ]* 4.4 Write unit tests for the executor
+  - [x]* 4.4 Write unit tests for the executor
     - `packages/engine/tests/execute.test.ts`: cycle returns empty traces and `output: null`, param type/enum mismatch, wired param availability, runtime error preserves earlier traces, edge traces match carried streams, inputs not mutated (deep-frozen input graph)
     - _Requirements: 3.6, 4.5, 4.8, 5.1–5.8, 6.4–6.6, 7.3_
 
@@ -140,15 +140,15 @@ The plan builds HEXPIPES bottom-up in TypeScript (strict). It starts with the pu
     - **Validates: Requirements 5.4, 8.19**
 
 - [ ] 5. Schema derivation and serialization
-  - [ ] 5.1 Implement `deriveInputSchema`
+  - [x] 5.1 Implement `deriveInputSchema`
     - `packages/engine/src/schema.ts`: `type: "object"`, one property per param keyed by `name` with `type`, `default`, `description`, optional `enum`, keys in lexicographic order, `additionalProperties: false`; empty `properties` for zero params
     - _Requirements: 9.1, 9.2, 9.3, 9.4, 9.5_
 
-  - [ ] 5.2 Implement `serializePipe` and `deserializePipe`
+  - [x] 5.2 Implement `serializePipe` and `deserializePipe`
     - `packages/engine/src/serialize.ts`: two-space JSON with fixed key order (`version`, `id`, `name`, `description`, `nodes`, `edges`; nodes `id`, `kind`, `config`, `position`); deserialization returns `PARSE_ERROR` with the parser message or `UNSUPPORTED_VERSION` with `found`
     - _Requirements: 2.1, 2.2, 2.3, 2.4_
 
-  - [ ]* 5.3 Write unit tests for serializer and schema
+  - [x]* 5.3 Write unit tests for serializer and schema
     - `packages/engine/tests/serialize-schema.test.ts`: invalid JSON, `version: 2`, zero-param schema literal, enum copying, key order
     - _Requirements: 2.3, 2.4, 9.3, 9.4, 9.5_
 
@@ -160,34 +160,34 @@ The plan builds HEXPIPES bottom-up in TypeScript (strict). It starts with the pu
     - **Property 9: Input schema soundness**
     - **Validates: Requirements 9.1, 9.2, 9.3, 9.4, 9.6**
 
-- [ ] 6. Checkpoint - Engine core
+- [x] 6. Checkpoint - Engine core
   - Ensure all tests pass, ask the user if questions arise.
 
 - [ ] 7. Embeddable runner and standalone MCP codegen
-  - [ ] 7.1 Generate `RUNNER_SOURCE` at build time
+  - [x] 7.1 Generate `RUNNER_SOURCE` at build time
     - Create `packages/engine/scripts/bundle-runner.mjs` that transpiles `runner.ts` and its pure dependencies with the TypeScript compiler API (`transpileModule`), strips `import`/`export` statements, concatenates them in dependency order, and writes `packages/engine/src/runner.source.ts` exporting `RUNNER_SOURCE: string`
     - Change the engine `build` script to `node scripts/bundle-runner.mjs && tsc -p tsconfig.json`; also run the generator before `typecheck` and `test`
     - Add a test that regenerates the source in memory and asserts it equals the committed `runner.source.ts` (drift guard)
     - _Requirements: 10.3, 12.1_
 
-  - [ ] 7.2 Generate the zero-dependency standalone server
+  - [x] 7.2 Generate the zero-dependency standalone server
     - `packages/engine/src/compile.ts`: pure string template emitting `<pipe-id>-mcp.mjs` with a shebang, `import { createInterface } from "node:readline"` (plus `node:url` for the main guard; only `node:` imports), embedded `GRAPH`, `TOOL_NAME` (graph id with non-`[A-Za-z0-9_]` chars replaced by `_`), `INPUT_SCHEMA`, and `RUNNER_SOURCE` verbatim between `// ---- BEGIN HEXPIPES RUNNER ----` and `// ---- END HEXPIPES RUNNER ----` markers
     - JSON-RPC 2.0 loop over newline-delimited stdin: `initialize` (`protocolVersion`, `capabilities.tools`, `serverInfo` with pipe id and version), `notifications/initialized` (records initialized state, no reply), `ping` (`{}`), `tools/list`, `tools/call` (text content with `JSON.stringify(output)`; unknown tool or param failure → `isError: true`), unknown method `-32601`, malformed line `-32700` and keep reading; stdout carries only JSON-RPC, diagnostics go to stderr
     - Export `runPipe` and `GRAPH` from the module and start the stdio loop only when the file is the process entry point, so tests and the Studio can import the runner without attaching to stdin
     - _Requirements: 10.1, 10.2, 10.3, 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10, 10.11, 10.12, 10.13_
 
-  - [ ] 7.3 Emit Kiro config, Power bundle, and zip manifest
+  - [x] 7.3 Emit Kiro config, Power bundle, and zip manifest
     - Extend `compile.ts` so `compileStandaloneMcpServer(graph)` returns `{ ok: false, errors }` for invalid graphs, otherwise a `CompiledMcpArtifact` with `pipeJson` (serializer output), `kiroMcpSnippet` (`{ "mcpServers": { "<pipe-id>": { "command": "node", "args": ["<pipe-id>-mcp.mjs"] } } }`), `powerMd` (name, description, tool name, param table, example `kiro-cli` invocation), `powerMcpJson` (same command/args), `inputSchema`, `toolName`, and `zipManifest` ordered `<pipe-id>-mcp.mjs`, `<pipe-id>.hexpipe.json`, `.kiro/settings/mcp.json`, `power/POWER.md`, `power/mcp.json`
     - No timestamps or environment-dependent values in any output
     - _Requirements: 10.14, 11.1, 11.2, 11.3, 11.4, 19.4_
 
-  - [ ] 7.4 Implement parity helpers
+  - [x] 7.4 Implement parity helpers
     - `packages/engine/src/parity.ts`: `extractRunnerModule(standaloneSource)` returns browser-safe ESM text (the embedded `GRAPH` plus the marker-delimited runner block, with `export { runPipe, GRAPH }`, no `node:` imports); `compareOutputs(expected, actual): ParityReport` returns `{ parity: true, outputHash }` or `{ parity: false, firstDifferingPath }` (JSON-pointer-style path); `parityCheck(graph, params, compiledOutput)` runs `executePipe` and compares
     - Export `compileStandaloneMcpServer`, `extractRunnerModule`, `compareOutputs`, `parityCheck`, and `RUNNER_SOURCE` from `index.ts`
     - Note: design.md lists `parityCheck(graph, params?)`; the engine cannot import generated code without dynamic module loading, so the host supplies the compiled output
     - _Requirements: 12.3, 12.4, 19.5_
 
-  - [ ]* 7.5 Write unit tests for the compiler
+  - [x]* 7.5 Write unit tests for the compiler
     - `packages/engine/tests/compile.test.ts`: file names, only `node:` imports in the `.mjs`, no `eval(`/`new Function(` in output, snippet and `power/mcp.json` shapes match, POWER.md param table rows, invalid graph returns errors, `compareOutputs` reports the first differing path
     - _Requirements: 10.1, 10.2, 10.14, 11.1, 11.2, 11.3, 12.3, 12.4_
 
@@ -332,7 +332,7 @@ The plan builds HEXPIPES bottom-up in TypeScript (strict). It starts with the pu
     - `packages/mcp-server/tests/e2e-parity.test.ts`: for each of the four presets, compile → write → spawn; send `initialize` (check `protocolVersion`, `capabilities.tools`, `serverInfo`), `notifications/initialized` (assert no reply), `tools/list` (tool name, description, `inputSchema` equal to `deriveInputSchema`), `tools/call` with default params and with every enum value or a varied value per param (parse the text content and assert Deep_Equal to `executePipe(graph, params).output`), `ping` (`{}`), an unknown method (`-32601`), a malformed line (`-32700`, then a successful `ping`), an unknown tool and an invalid param (`isError: true`); assert every stdout line is valid JSON-RPC
     - _Requirements: 10.4, 10.5, 10.6, 10.7, 10.8, 10.9, 10.10, 10.11, 10.12, 10.13, 12.1, 12.2_
 
-  - [ ] 14.3 Write the source safety scan test
+  - [x] 14.3 Write the source safety scan test
     - `packages/engine/tests/safety.test.ts`: scan `packages/engine/src`, `packages/mcp-server/src`, and `apps/web/src` for `eval(` and `new Function(`; scan the runner and operator modules for `fetch`, `node:fs`, `setTimeout`, `setInterval`, and `Date.now`
     - _Requirements: 4.6, 20.1, 20.3_
 
