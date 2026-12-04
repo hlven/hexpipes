@@ -4,11 +4,25 @@ import { compareStrings, deepEqual, hashJson, isPlainObject } from "./json.js";
 import { executePipe } from "./execute.js";
 import { GRAPH_BEGIN_MARKER, GRAPH_END_MARKER, RUNNER_BEGIN_MARKER, RUNNER_END_MARKER } from "./compile.js";
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Returns the block from the `begin` marker line through the `end` marker line.
+ * Markers only count as complete standalone lines, so marker text inside graph
+ * JSON string data (always on a line with other characters) cannot match.
+ */
 function sliceBetween(source: string, begin: string, end: string): string {
-  const start = source.indexOf(begin);
-  const stop = start < 0 ? -1 : source.indexOf(end, start + begin.length);
-  if (start < 0 || stop < 0) throw new Error("Compiled server is missing the " + begin + " block");
-  return source.slice(start, stop + end.length);
+  const beginLine = new RegExp("(?:^|\\r?\\n)" + escapeRegExp(begin) + "(?=\\r?\\n|$)");
+  const endLine = new RegExp("\\r?\\n" + escapeRegExp(end) + "(?=\\r?\\n|$)");
+  const beginMatch = beginLine.exec(source);
+  if (!beginMatch) throw new Error("Compiled server is missing the " + begin + " block");
+  const start = beginMatch.index + beginMatch[0].length - begin.length;
+  const rest = source.slice(start + begin.length);
+  const endMatch = endLine.exec(rest);
+  if (!endMatch) throw new Error("Compiled server is missing the " + end + " marker");
+  return source.slice(start, start + begin.length + endMatch.index + endMatch[0].length);
 }
 
 /**

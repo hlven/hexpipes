@@ -20,6 +20,7 @@ import type {
   ValidationError,
 } from "@hexpipes/engine";
 import type { PipeRegistry } from "./pipes.js";
+import { PipeRegistryError } from "./pipes.js";
 
 /** Names of the tools the workspace server registers, in registration order. */
 export const TOOL_NAMES = ["list_pipes", "inspect_pipe", "run_pipe", "validate_pipe", "compile_pipe_to_mcp"] as const;
@@ -54,7 +55,14 @@ export type ListPipesValue = { pipes: PipeListing[]; loadErrors: { id: string; m
 export async function listPipes(registry: PipeRegistry): Promise<ToolResult<ListPipesValue>> {
   const pipes: PipeListing[] = [];
   const loadErrors: { id: string; message: string }[] = [];
-  for (const id of await registry.listIds()) {
+  let ids: string[];
+  try {
+    ids = await registry.listIds();
+  } catch (error) {
+    if (error instanceof PipeRegistryError) return fail(error.message);
+    throw error;
+  }
+  for (const id of ids) {
     const loaded = await registry.load(id);
     if (!loaded.ok) {
       loadErrors.push({ id, message: loaded.message });

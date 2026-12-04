@@ -78,6 +78,20 @@ describe("compileStandaloneMcpServer", () => {
     expect(md).toContain("kiro-cli chat");
   });
 
+  it("keeps graph values out of the POWER.md shell example and shows arguments as JSON", () => {
+    const g = triageGraph();
+    const hostile = "$(touch pwned) `id` \"; rm -rf ~ #";
+    const nodes = g.nodes.map((n) =>
+      n.kind === "param" && n.config.type === "string" ? { ...n, config: { ...n.config, default: hostile, enum: [hostile, "closed"] } } : n,
+    );
+    const md = compile({ ...g, nodes }).files.powerMd.contents;
+    const shell = /```sh\n([\s\S]*?)```/.exec(md)?.[1] ?? "";
+    expect(shell).toBe("kiro-cli chat 'Call the github_issue_triage tool and summarize the result'\n");
+    expect(shell).not.toContain("$(");
+    const json = /Example `tools\/call` arguments[^\n]*\n\n```json\n([\s\S]*?)```/.exec(md)?.[1] ?? "";
+    expect(JSON.parse(json)).toEqual({ limit: 10, state: hostile });
+  });
+
   it("returns validation errors and no artifact for an invalid graph", () => {
     const g = triageGraph();
     const result = compileStandaloneMcpServer({ ...g, edges: [...g.edges, edge("loop", "sort-1", "sort-1")] });
@@ -108,6 +122,26 @@ describe("compileStandaloneMcpServer", () => {
     const mod = await importSource<ServerModule>(runnerModule);
     expect(mod.runPipe(mod.GRAPH, { limit: 2 }).output).toEqual(executePipe(triageGraph(), { limit: 2 }).output);
     expect(() => extractRunnerModule("const x = 1;")).toThrow();
+  });
+
+  it("extractRunnerModule ignores marker text inside graph string data", async () => {
+    const markers = [
+      "// ---- BEGIN HEXPIPES GRAPH ----",
+      "// ---- END HEXPIPES GRAPH ----",
+      "// ---- BEGIN HEXPIPES RUNNER ----",
+      "// ---- END HEXPIPES RUNNER ----",
+    ];
+    const g = triageGraph();
+    const nodes = g.nodes.map((n) =>
+      n.kind === "output"
+        ? { ...n, config: { ...n.config, metadata: { note: markers.join(" "), multiline: "\n" + markers.join("\n") + "\n" } } }
+        : n,
+    );
+    const graph: PipeGraph = { ...g, description: markers[1] + "\n" + markers[3], nodes };
+    const runnerModule = extractRunnerModule(compile(graph).files.standaloneServer.contents);
+    const mod = await importSource<ServerModule>(runnerModule);
+    expect(compareOutputs(graph, mod.GRAPH).parity).toBe(true);
+    expect(compareOutputs(executePipe(graph).output, mod.runPipe(mod.GRAPH).output).parity).toBe(true);
   });
 });
 
@@ -162,6 +196,19 @@ describe("standalone server protocol (in-process)", () => {
       id: 7,
       error: { code: -32601, message: "Method not found: resources/list" },
     });
+  });
+
+  it("rejects envelopes with a wrong jsonrpc version or an invalid id with -32600", async () => {
+    const { handleMcpMessage } = await loaded;
+    const invalid = (id: Json) => ({ jsonrpc: "2.0", id, error: { code: -32600, message: "Invalid Request" } });
+    expect(handleMcpMessage({ id: 1, method: "ping" })).toEqual(invalid(1));
+    expect(handleMcpMessage({ jsonrpc: "1.0", id: "a", method: "ping" })).toEqual(invalid("a"));
+    expect(handleMcpMessage({ jsonrpc: 2, id: 2, method: "tools/list" })).toEqual(invalid(2));
+    expect(handleMcpMessage({ jsonrpc: "1.0", method: "notifications/initialized" })).toEqual(invalid(null));
+    for (const id of [{ x: 1 }, [1], true, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(handleMcpMessage({ jsonrpc: "2.0", id, method: "ping" })).toEqual(invalid(null));
+    }
+    expect(handleMcpMessage({ jsonrpc: "2.0", id: null, method: "ping" })).toEqual({ jsonrpc: "2.0", id: null, result: {} });
   });
 });
 

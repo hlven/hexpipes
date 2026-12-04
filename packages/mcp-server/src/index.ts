@@ -5,7 +5,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import { PipeRegistry } from "./pipes.js";
+import { PipeRegistry, PipeRegistryError } from "./pipes.js";
 import { compilePipeToMcp, inspectPipe, listPipes, runPipe, validatePipe } from "./tools.js";
 import type { ToolResult } from "./tools.js";
 
@@ -21,13 +21,19 @@ function toCallToolResult<T>(result: ToolResult<T>): CallToolResult {
   return { content: [{ type: "text", text: JSON.stringify(result.value, null, 2) }] };
 }
 
+/**
+ * Runs a tool handler and turns unexpected exceptions into a generic tool
+ * error. Exception details (which can include absolute host paths) go to
+ * stderr only; clients see a fixed message, or the message of a
+ * `PipeRegistryError`, which is client-safe by construction.
+ */
 async function guarded<T>(work: () => Promise<ToolResult<T>>): Promise<CallToolResult> {
   try {
     return toCallToolResult(await work());
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    log("tool failed: " + (error instanceof Error && error.stack ? error.stack : message));
-    return { content: [{ type: "text", text: "Internal error: " + message }], isError: true };
+    log("tool failed: " + (error instanceof Error && error.stack ? error.stack : String(error)));
+    const text = error instanceof PipeRegistryError ? error.message : "Internal error. See the server log for details.";
+    return { content: [{ type: "text", text }], isError: true };
   }
 }
 

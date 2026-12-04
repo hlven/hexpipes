@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { lstat, readdir, readFile } from "node:fs/promises";
 import { describe, expect, it, vi } from "vitest";
 import {
   NODE_KINDS,
@@ -10,8 +10,8 @@ import {
   validateGraph,
 } from "@hexpipes/engine";
 import type { Json, PipeGraph } from "@hexpipes/engine";
-import { PipeRegistry } from "../src/pipes.js";
-import type { PipeFs } from "../src/pipes.js";
+import { PipeRegistry, PipeRegistryError } from "../src/pipes.js";
+import type { PipeDirEntry, PipeFs } from "../src/pipes.js";
 import { compilePipeToMcp, inspectPipe, listPipes, runPipe, validatePipe } from "../src/tools.js";
 import type { ToolResult } from "../src/tools.js";
 import { PIPES_DIR, PRESET_IDS, loadAllPresets, paramNodesOf, paramVariants, wrongTypeValue } from "./helpers.js";
@@ -32,11 +32,26 @@ function outputRecords(output: Json | null): Json[] {
   throw new Error("output has no records");
 }
 
-function spyFs(): PipeFs & { readdir: ReturnType<typeof vi.fn>; readFile: ReturnType<typeof vi.fn> } {
+function spyFs(): PipeFs & {
+  readdir: ReturnType<typeof vi.fn>;
+  lstat: ReturnType<typeof vi.fn>;
+  readFile: ReturnType<typeof vi.fn>;
+} {
   return {
-    readdir: vi.fn((dir: string) => readdir(dir)),
+    readdir: vi.fn((dir: string) => readdir(dir, { withFileTypes: true })),
+    lstat: vi.fn((path: string) => lstat(path)),
     readFile: vi.fn((path: string, encoding: "utf8") => readFile(path, encoding)),
   };
+}
+
+function entry(name: string, type: "file" | "dir" | "symlink"): PipeDirEntry {
+  return { name, isFile: () => type === "file", isSymbolicLink: () => type === "symlink" };
+}
+
+const HOST_PATH = "C:\\Users\\someone\\secret\\pipes\\x.hexpipe.json";
+
+function hostPathError(): Error {
+  return Object.assign(new Error("EACCES: permission denied, open '" + HOST_PATH + "'"), { code: "EACCES", path: HOST_PATH });
 }
 
 const registry = new PipeRegistry();
@@ -126,6 +141,84 @@ describe("PipeRegistry", () => {
 
   it("lists ids sorted", async () => {
     expect(await registry.listIds()).toEqual([...PRESET_IDS]);
+  });
+
+  it("lists and reads only regular files, never symlinks or directories", async () => {
+    const fs: PipeFs = {
+      readdir: vi.fn(async () => [
+        entry("good.hexpipe.json", "file"),
+        entry("linked.hexpipe.json", "symlink"),
+        entry("folder.hexpipe.json", "dir"),
+      ]),
+      lstat: vi.fn(async () => ({ isFile: () => true, isSymbolicLink: () => false })),
+      readFile: vi.fn(async () => serializePipe(presets[0] as PipeGraph)),
+    };
+    const reg = new PipeRegistry("/pipes", fs);
+    expect(await reg.listIds()).toEqual(["good"]);
+    for (const id of ["linked", "folder"]) {
+      const result = await reg.load(id);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.message).toContain("Available pipes: good.");
+    }
+    expect(fs.readFile).not.toHaveBeenCalled();
+  });
+
+  it("refuses an entry that became a symlink between readdir and read", async () => {
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      const fs: PipeFs = {
+        readdir: vi.fn(async () => [entry("x.hexpipe.json", "file")]),
+        lstat: vi.fn(async () => ({ isFile: () => false, isSymbolicLink: () => true })),
+        readFile: vi.fn(async () => "{}"),
+      };
+      const result = await new PipeRegistry("/pipes", fs).load("x");
+      expect(result).toEqual({ ok: false, message: 'Pipe "x" could not be read.' });
+      expect(fs.readFile).not.toHaveBeenCalled();
+    } finally {
+      stderr.mockRestore();
+    }
+  });
+
+  it("sanitizes file-system errors: host paths go to stderr, never to the client", async () => {
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      const readFails: PipeFs = {
+        readdir: vi.fn(async () => [entry("x.hexpipe.json", "file")]),
+        lstat: vi.fn(async () => ({ isFile: () => true, isSymbolicLink: () => false })),
+        readFile: vi.fn(async () => {
+          throw hostPathError();
+        }),
+      };
+      const loaded = await new PipeRegistry("/pipes", readFails).load("x");
+      expect(loaded).toEqual({ ok: false, message: 'Pipe "x" could not be read.' });
+
+      const dirFails: PipeFs = {
+        readdir: vi.fn(async () => {
+          throw hostPathError();
+        }),
+        lstat: vi.fn(),
+        readFile: vi.fn(),
+      };
+      const dirReg = new PipeRegistry("/pipes", dirFails);
+      await expect(dirReg.listIds()).rejects.toBeInstanceOf(PipeRegistryError);
+      const results = [
+        await dirReg.load("x"),
+        await listPipes(dirReg),
+        await inspectPipe(dirReg, "x"),
+        await runPipe(dirReg, "x", {}),
+        await compilePipeToMcp(dirReg, "x"),
+      ];
+      for (const result of results) {
+        const message = "message" in result ? String(result.message) : "";
+        expect(message).toMatch(/could not be read/);
+        expect(message).not.toContain(HOST_PATH);
+        expect(message).not.toContain("EACCES");
+      }
+      const logged = stderr.mock.calls.map((call) => String(call[0])).join("");
+      expect(logged).toContain(HOST_PATH);
+    } finally {
+      stderr.mockRestore();
+    }
   });
 });
 

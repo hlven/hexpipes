@@ -67,10 +67,17 @@ function mcpCallTool(id, params) {
   return mcpResult(id, { content: [{ type: "text", text: JSON.stringify(result.output) }] });
 }
 
+/** JSON-RPC 2.0 ids are a string, a finite number, or null. */
+function mcpIsValidId(id) {
+  return id === null || typeof id === "string" || (typeof id === "number" && Number.isFinite(id));
+}
+
 /** Handles one parsed JSON-RPC message. Returns the response, or null when none is due. */
 function handleMcpMessage(message) {
   if (!mcpIsObject(message)) return mcpError(null, -32600, "Invalid Request");
   const hasId = Object.prototype.hasOwnProperty.call(message, "id");
+  if (hasId && !mcpIsValidId(message.id)) return mcpError(null, -32600, "Invalid Request");
+  if (message.jsonrpc !== "2.0") return mcpError(hasId ? message.id : null, -32600, "Invalid Request");
   if (typeof message.method !== "string") {
     if (!hasId || "result" in message || "error" in message) return null;
     return mcpError(message.id, -32600, "Invalid Request");
@@ -126,7 +133,7 @@ function mcpStartStdio(createInterface) {
       response = handleMcpMessage(message);
     } catch (error) {
       log(error instanceof Error && error.stack ? error.stack : String(error));
-      const id = mcpIsObject(message) && message.id !== undefined ? message.id : null;
+      const id = mcpIsObject(message) && mcpIsValidId(message.id) ? message.id : null;
       response = mcpError(id, -32603, "Internal error");
     }
     if (response) send(response);
@@ -234,7 +241,13 @@ function renderPowerMd(graph: PipeGraph, toolName: string, snippet: string): str
       );
     }
   }
-  const exampleArgs = params.map((p) => p.config.name + "=" + JSON.stringify(p.config.default)).join(", ");
+  // Graph values never go inside the shell command: the prompt is a fixed
+  // string naming only the tool (toolName is limited to [A-Za-z0-9_]), and the
+  // example arguments are shown as data in a separate JSON block.
+  const exampleArgs: { [name: string]: string | number | boolean } = {};
+  for (const p of params) {
+    Object.defineProperty(exampleArgs, p.config.name, { value: p.config.default, enumerable: true, writable: true, configurable: true });
+  }
   lines.push(
     "",
     "## Setup",
@@ -249,8 +262,13 @@ function renderPowerMd(graph: PipeGraph, toolName: string, snippet: string): str
     "## Example",
     "",
     "```sh",
-    "kiro-cli chat \"Call the " + toolName + " tool" + (exampleArgs ? " with " + exampleArgs.replace(/"/g, "'") : "") +
-      " and summarize the result\"",
+    "kiro-cli chat 'Call the " + toolName + " tool and summarize the result'",
+    "```",
+    "",
+    "Example `tools/call` arguments (the parameter defaults):",
+    "",
+    "```json",
+    JSON.stringify(exampleArgs, null, 2),
     "```",
     "",
   );
