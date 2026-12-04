@@ -458,6 +458,7 @@ export function CanvasPatchbay() {
         </div>
       ) : null}
 
+      <div className="canvas__footer">
       <div className="hud" role="toolbar" aria-label="Canvas controls">
         <button type="button" className="hud__btn" onClick={fit} title="Fit view (F)">
           <Maximize2 size={14} aria-hidden="true" />
@@ -524,6 +525,7 @@ export function CanvasPatchbay() {
             <b>{errors.length}</b> {errors.length === 1 ? 'error' : 'errors'} · not run
           </span>
         )}
+      </div>
       </div>
     </section>
   );

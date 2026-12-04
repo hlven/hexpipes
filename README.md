@@ -13,8 +13,10 @@ Built for **Kiroween 2026** — **Resurrection** category.
 Yahoo! Pipes died in 2015, leaving developers without a lightweight, visual, local-first data-plumbing tool. In 2026, AI agents have the inverse problem: feeding raw JSON, issue trackers, CVE feeds, and error logs straight into LLM context burns thousands of tokens and invites silent hallucination on filtering, deduplication, and aggregation.
 
 HEXPIPES bridges both worlds:
-- **Deterministic visual patchbay**: 9 pure, composable operators (`source`, `param`, `filter`, `transform`, `dedupe`, `sort`, `group`, `union`, `output`) with zero `eval` / `new Function`.
+- **Deterministic visual patchbay**: 9 pure, composable operators (`source`, `param`, `filter`, `transform`, `dedupe`, `sort`, `group`, `union`, `output`) with zero `eval` / `new Function`, color-coded role accent strips, and survival/drop telemetry bars.
+- **Live real-world data connectors**: Pull live open issues from any public GitHub repository (`owner/repo` via `api.github.com`, automatically filtering pull requests and normalizing severity/labels) or live Hacker News front-page stories (`hn.algolia.com`), with session caching and instant bundled fallback.
 - **Live X-Ray & Cycle Guard**: Click any module or conduit to inspect exact `IN → OUT` records, dropped counts, and microsecond latency. Dragging a cycle-forming wire immediately triggers Kahn/Tarjan cycle diagnostics with the exact closed loop path.
+- **In-browser Live MCP Console & Payload Meter**: Run the compiled server's actual JSON-RPC 2.0 protocol handler (`initialize → notifications/initialized → tools/list → tools/call`) directly inside the browser with editable tool arguments and exact UTF-8 payload / estimated token savings (`Raw source → MCP output`).
 - **Zero-dependency MCP compiler**: `Param` nodes automatically derive a strict JSON Schema `inputSchema` and emit a single-file Node ESM stdio MCP server (`<pipe-id>-mcp.mjs`) implementing JSON-RPC 2.0 over NDJSON using only Node built-ins (`node:readline`, `node:url`, `node:path`). Download one file and register it in `.kiro/settings/mcp.json` — zero `npm install`.
 - **Verified bit-for-bit parity**: Browser preview, `@hexpipes/mcp-server`, and exported `<pipe-id>-mcp.mjs` execute the exact same pure runner source (`RUNNER_SOURCE`), verified live in the Studio via browser ESM Blob module import and proven across thousands of generated graphs by 11 `fast-check` property-based tests.
 
@@ -80,7 +82,7 @@ npm run dev
 ```
 Open `http://localhost:5173`.
 
-### Run Full Verification Suite (Build + Strict Typecheck + 324 Tests incl. PBT & E2E Stdio Parity)
+### Run Full Verification Suite (Build + Strict Typecheck + 349 Tests incl. PBT & E2E Stdio Parity)
 ```bash
 npm run verify
 ```
@@ -141,10 +143,10 @@ During Property 11 (`Browser-to-MCP output parity`), `fast-check` shrunk a faili
 
 | Package | Test Files | Tests | Highlights |
 | --- | --- | --- | --- |
-| `@hexpipes/engine` | 8 | 99 | 11 `fast-check` PBT properties (P1–P11), cycle oracle, `__proto__` regression, zero-`eval` safety scan, `RUNNER_SOURCE` drift guard |
+| `@hexpipes/engine` | 8 | 103 | 11 `fast-check` PBT properties (P1–P11), browser-safe MCP protocol extraction, cycle oracle, `__proto__` regression, zero-`eval` safety scan, `RUNNER_SOURCE` drift guard |
 | `@hexpipes/mcp-server` | 4 | 167 | Official MCP SDK client integration, path-traversal & symlink/error-sanitization guards, real Node stdio E2E parity across all 4 exported `.mjs` servers |
-| `@hexpipes/web` | 5 | 58 | Store reducer & Cycle Guard, JSON/HN Algolia timeout fallback, error-aware parity, 1440px framing invariants, 20-node/1,000-record perf smoke test (~25 ms) |
-| **Total** | **17** | **324** | **`npm run verify` exits 0** |
+| `@hexpipes/web` | 5 | 79 | Store reducer & Cycle Guard, live GitHub Issues & HN Algolia timeout/cache/abort tests, Live MCP Console 4-step handshake & UTF-8 savings math, 1440px framing invariants, 20-node/1,000-record perf smoke test (~23 ms) |
+| **Total** | **17** | **349** | **`npm run verify` exits 0** |
 
 ---
 

@@ -152,7 +152,7 @@ describe('fetchGitHubIssues', () => {
       return { ok: true, status: 200, json: async () => [ghIssue(1), ghIssue(2, { pull_request: { url: 'x' } }), ghIssue(3, { comments: 12, labels: [{ name: 'security' }] })] };
     };
     const result = await fetchGitHubIssues('acme/app', { fetchImpl, now: () => 42 });
-    expect(seen).toEqual([{ url: 'https://api.github.com/repos/acme/app/issues?state=all&per_page=40&sort=updated', accept: 'application/vnd.github+json' }]);
+    expect(seen).toEqual([{ url: 'https://api.github.com/repos/acme/app/issues?state=open&per_page=100&sort=updated', accept: 'application/vnd.github+json' }]);
     if (!result.ok) throw new Error(result.message);
     expect(result.cached).toBe(false);
     expect(result.records.map((r) => r.number)).toEqual([1, 3]);
@@ -178,15 +178,21 @@ describe('fetchGitHubIssues', () => {
     expect(result.records[1]?.priority).toBe(5);
   });
 
-  it('feeds the GitHub triage pipe so the bug filter returns ranked live issues', async () => {
-    const result = await fetchGitHubIssues('acme/app', { fetchImpl: respond([ghIssue(1, { comments: 9 }), ghIssue(2, { labels: [{ name: 'docs' }] })]) });
+  it('feeds the GitHub triage pipe so the bug filter returns ranked live issues including prefixed bug labels', async () => {
+    const result = await fetchGitHubIssues('vitejs/vite', {
+      fetchImpl: respond([
+        ghIssue(1, { comments: 9 }),
+        ghIssue(2, { labels: [{ name: 'docs' }] }),
+        ghIssue(3, { labels: [{ name: 'p3-minor-bug' }], comments: 3 }),
+      ]),
+    });
     if (!result.ok) throw new Error(result.message);
     const graph = structuredClone(PRESETS[0]!.graph);
     const source = graph.nodes.find((n) => n.kind === 'source');
     if (source?.kind !== 'source') throw new Error('no source');
     source.config.records = result.records;
     const out = executePipe(graph, {}).output as { records: Record[] };
-    expect(out.records.map((r) => r.number)).toEqual([1]);
+    expect(out.records.map((r) => r.number)).toEqual([1, 3]);
     expect(out.records[0]?.author).toBe('octo');
   });
 

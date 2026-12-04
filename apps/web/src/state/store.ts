@@ -56,6 +56,8 @@ export type SourceFeedMeta = {
   records?: Record[];
   /** Records to restore with Reset to bundled. */
   bundled?: Record[];
+  /** Previous output metadata.repository value, restored on Reset to bundled. */
+  prevRepository?: string;
   fetchedAt?: number;
 };
 
@@ -457,7 +459,18 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
       const current = sourceRecords(state.graph, action.nodeId);
       if (!prev || prev.requestId !== action.requestId || current === null) return state;
       const bundled = prev.mode === 'bundled' ? current : prev.bundled;
-      const graph = setSourceRecords(state.graph, action.nodeId, action.records);
+      const outputNode = state.graph.nodes.find((n) => n.kind === 'output');
+      const currentRepo =
+        outputNode?.kind === 'output' && typeof outputNode.config.metadata?.repository === 'string'
+          ? outputNode.config.metadata.repository
+          : undefined;
+      const prevRepository = prev.mode === 'bundled' ? currentRepo : prev.prevRepository;
+      let graph = setSourceRecords(state.graph, action.nodeId, action.records);
+      if (outputNode?.kind === 'output' && currentRepo !== undefined) {
+        graph = replaceNode(graph, outputNode.id, (n) =>
+          n.kind === 'output' ? { ...n, config: { ...n.config, metadata: { ...n.config.metadata, repository: action.repo } } } : n,
+        );
+      }
       const meta: SourceFeedMeta = {
         mode: action.cached ? 'cached' : 'live',
         label: action.repo,
@@ -465,6 +478,7 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
         error: null,
         records: action.records,
         bundled,
+        prevRepository,
         fetchedAt: action.fetchedAt,
       };
       const verb = action.cached ? 'Loaded ' + action.records.length + ' cached issues' : 'Fetched ' + action.records.length + ' live issues';
@@ -493,7 +507,13 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
       delete sourceFeeds[action.nodeId];
       const liveFetch = state.liveFetch.nodeId === action.nodeId ? LIVE_OFF : state.liveFetch;
       if (!prev.bundled || prev.mode === 'bundled') return { ...state, sourceFeeds, liveFetch };
-      const graph = setSourceRecords(state.graph, action.nodeId, prev.bundled);
+      let graph = setSourceRecords(state.graph, action.nodeId, prev.bundled);
+      const outputNode = graph.nodes.find((n) => n.kind === 'output');
+      if (outputNode?.kind === 'output' && prev.prevRepository !== undefined) {
+        graph = replaceNode(graph, outputNode.id, (n) =>
+          n.kind === 'output' ? { ...n, config: { ...n.config, metadata: { ...n.config.metadata, repository: prev.prevRepository! } } } : n,
+        );
+      }
       return commit(state, graph, state.params, { sourceFeeds, liveFetch, ...notice(state, 'info', 'Restored the bundled sample records in ' + action.nodeId) });
     }
 

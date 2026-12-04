@@ -136,8 +136,9 @@ describe('Params & Run', () => {
     fireEvent.click(screen.getByRole('tab', { name: /^Params/ }));
     const pane = screen.getByTestId('params-tab');
     const label = within(pane).getByLabelText('label');
-    expect(label.tagName).toBe('SELECT');
-    fireEvent.change(label, { target: { value: '4' } });
+    expect(label).toHaveAttribute('role', 'combobox');
+    fireEvent.click(label);
+    fireEvent.click(within(pane).getByRole('option', { name: 'security' }));
     expect(store.getState().params).toEqual({ label: 'security' });
     const minPriority = within(pane).getByLabelText('minPriority');
     expect(minPriority.tagName).toBe('INPUT');
@@ -195,11 +196,16 @@ describe('form controls', () => {
       </SelectField>,
     );
     const select = screen.getByRole('combobox', { name: 'Operator' });
-    expect(select.tagName).toBe('SELECT');
-    expect(select).toHaveClass('field', 'select-wrap__el');
+    expect(select.tagName).toBe('BUTTON');
+    expect(select).toHaveAttribute('data-value', 'b');
+    expect(select).toHaveTextContent('not contains');
     const wrap = container.querySelector('.select-wrap') as HTMLElement;
     expect(wrap.querySelectorAll('svg')).toHaveLength(1);
     expect(wrap.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    fireEvent.click(select);
+    expect(screen.getByRole('listbox', { name: 'Operator' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('option', { name: 'equals' }));
+    expect(select).toHaveAttribute('data-value', 'a');
   });
 
   it('renders filter predicates as two-line cards with full field and value inputs', () => {
@@ -211,7 +217,7 @@ describe('form controls', () => {
     expect(cards).toHaveLength(4);
     const first = cards[0] as HTMLElement;
     expect(within(first).getByRole('textbox', { name: 'Predicate 1 field' })).toHaveValue('labels');
-    expect(within(first).getByRole('combobox', { name: 'Predicate 1 operator' })).toHaveValue('contains');
+    expect(within(first).getByRole('combobox', { name: 'Predicate 1 operator' })).toHaveAttribute('data-value', 'contains');
     expect(within(first).getByRole('textbox', { name: 'Predicate 1 value' })).toHaveValue('{{label}}');
     const last = cards[3] as HTMLElement;
     expect(within(last).getByText(/Checks field presence/)).toBeInTheDocument();

@@ -92,7 +92,7 @@ export function clearGitHubCache(): void {
 
 export function githubIssuesUrl(repo: string): string {
   const [owner, name] = repo.split('/') as [string, string];
-  return 'https://api.github.com/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(name) + '/issues?state=all&per_page=40&sort=updated';
+  return 'https://api.github.com/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(name) + '/issues?state=open&per_page=100&sort=updated';
 }
 
 const TIER_5 = ['critical', 'blocker', 'p0', 'sev1', 'sev-1', 'severity: critical', 'urgent'];
@@ -118,13 +118,27 @@ function num(value: unknown): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : 0;
 }
 
+const CANONICAL_TAG_RULES: ReadonlyArray<readonly [string, RegExp]> = [
+  ['bug', /\b(bug|defect|regression|crash)\b|^p[0-5][-: ]|type:\s*bug/i],
+  ['security', /\b(security|vuln|vulnerability|cve)\b/i],
+  ['perf', /\b(perf|performance)\b/i],
+  ['feature', /\b(feat|feature|enhancement)\b/i],
+];
+
 /** Maps one GitHub REST issue onto the github-issue-triage record schema. */
 export function normalizeGitHubIssue(item: Record, repo: string): Record {
   const rawLabels = Array.isArray(item.labels) ? item.labels : [];
-  const labels = rawLabels
+  const baseLabels = rawLabels
     .map((l) => (typeof l === 'string' ? l : isPlainObject(l) ? str(l.name) : null))
     .filter((l): l is string => l !== null && l !== '')
     .map((l) => l.toLowerCase());
+  const labelSet = new Set(baseLabels);
+  for (const label of baseLabels) {
+    for (const [canonical, pattern] of CANONICAL_TAG_RULES) {
+      if (pattern.test(label)) labelSet.add(canonical);
+    }
+  }
+  const labels = [...labelSet];
   const comments = num(item.comments);
   const user = isPlainObject(item.user) ? str(item.user.login) : null;
   const assignee = isPlainObject(item.assignee) ? str(item.assignee.login) : null;
