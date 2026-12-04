@@ -2,6 +2,8 @@
 
 **Yahoo! Pipes (2007–2015) resurrected as a browser-native visual dataflow studio and zero-dependency MCP server + Kiro Power compiler.**
 
+**[Launch Live Studio](https://hlven.github.io/hexpipes/)** · **[Repository](https://github.com/hlven/hexpipes)** · **[MIT License](./LICENSE)**
+
 Wire a deterministic JSON/feed pipeline in your browser, X-Ray every record flowing across every copper conduit, verify bit-for-bit browser-to-MCP parity in real time, and compile the graph in one click into a standalone Node ESM MCP server (`<pipe-id>-mcp.mjs`) + Kiro Power (`POWER.md`) that `kiro-cli` invokes live with zero `npm install`.
 
 Built for **Kiroween 2026** — **Resurrection** category.
