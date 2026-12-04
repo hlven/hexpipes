@@ -3,7 +3,7 @@ import { createContext, useContext, useMemo, useRef, useState } from 'react';
 import type { MutableRefObject, ReactNode } from 'react';
 import type { Point } from '../lib/geometry';
 
-export type DockTab = 'xray' | 'params' | 'export';
+export type DockTab = 'xray' | 'params' | 'mcp' | 'export';
 
 export type CanvasApi = {
   /** World coordinates of the viewport centre. */
@@ -30,6 +30,9 @@ export type UiState = {
   openImport: MutableRefObject<(mode: ImportMode) => void>;
   /** Shows the dock on `tab`. */
   show(tab: DockTab): void;
+  /** Increments each time a fresh MCP handshake is requested (Test MCP button). */
+  mcpRunRequest: number;
+  requestMcpRun(): void;
 };
 
 export const DOCK_MIN = 320;
@@ -44,6 +47,7 @@ export function UiProvider(props: { children: ReactNode }) {
   const [dockWidth, setDockWidthRaw] = useState(DOCK_DEFAULT);
   const [trayCollapsed, setTrayCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth > 0 && window.innerWidth < 1100);
   const [soundOn, setSoundOn] = useState(false);
+  const [mcpRunRequest, setMcpRunRequest] = useState(0);
   const canvasApi = useRef<CanvasApi | null>(null);
   const openImport = useRef<(mode: ImportMode) => void>(() => undefined);
   const value = useMemo<UiState>(
@@ -64,8 +68,14 @@ export function UiProvider(props: { children: ReactNode }) {
         setTab(next);
         setDockOpen(true);
       },
+      mcpRunRequest,
+      requestMcpRun: () => {
+        setTab('mcp');
+        setDockOpen(true);
+        setMcpRunRequest((n) => n + 1);
+      },
     }),
-    [tab, dockOpen, dockWidth, trayCollapsed, soundOn],
+    [tab, dockOpen, dockWidth, trayCollapsed, soundOn, mcpRunRequest],
   );
   return <UiContext.Provider value={value}>{props.children}</UiContext.Provider>;
 }

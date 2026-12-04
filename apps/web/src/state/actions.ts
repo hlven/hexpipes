@@ -1,7 +1,7 @@
 // Async and derived operations layered on top of the pure reducer.
 import { compileStandaloneMcpServer } from '@hexpipes/engine';
 import type { CompileResult } from '@hexpipes/engine';
-import { fetchHnHits } from '../io/liveFetch';
+import { fetchGitHubIssues, fetchHnHits } from '../io/liveFetch';
 import { runCompiled, verifyParity } from '../parity/runCompiled';
 import type { CompiledRunner } from '../parity/runCompiled';
 import { liveParams, targetSourceId } from './store';
@@ -57,6 +57,45 @@ export async function runParity(store: StudioStore, runner: CompiledRunner = run
 }
 
 type FetchHits = typeof fetchHnHits;
+
+type FetchIssues = typeof fetchGitHubIssues;
+
+// One in-flight GitHub fetch per store; a new fetch or a pipe switch aborts the old one.
+const inflight = new WeakMap<StudioStore, AbortController>();
+
+/**
+ * Fetches live issues for `repo` into the source node `nodeId`. The request is
+ * aborted when another fetch starts or the pipe is replaced (preset switch or
+ * pipe import), and its late answer is ignored by request id.
+ */
+export async function fetchGitHubLive(
+  store: StudioStore,
+  nodeId: string,
+  repo: string,
+  options: { refresh?: boolean; fetchIssues?: FetchIssues } = {},
+): Promise<void> {
+  inflight.get(store)?.abort();
+  const controller = new AbortController();
+  inflight.set(store, controller);
+  const epoch = store.getState().feedEpoch;
+  const requestId = store.getState().feedSeq + 1;
+  store.dispatch({ type: 'githubFetchStart', nodeId, repo: repo.trim(), requestId });
+  const unsubscribe = store.subscribe(() => {
+    if (store.getState().feedEpoch !== epoch) controller.abort();
+  });
+  try {
+    const result = await (options.fetchIssues ?? fetchGitHubIssues)(repo, { signal: controller.signal, refresh: options.refresh });
+    if (store.getState().feedEpoch !== epoch) return;
+    if (result.ok) {
+      store.dispatch({ type: 'githubFetchSuccess', nodeId, requestId, repo: result.repo, records: result.records, cached: result.cached, fetchedAt: result.fetchedAt });
+    } else {
+      store.dispatch({ type: 'githubFetchFailure', nodeId, requestId, message: result.message, silent: result.aborted === true });
+    }
+  } finally {
+    unsubscribe();
+    if (inflight.get(store) === controller) inflight.delete(store);
+  }
+}
 
 /** Turns the live HN Algolia fetch on (fetching into the target source node) or off. */
 export async function setLiveFetch(store: StudioStore, enabled: boolean, fetchHits: FetchHits = fetchHnHits): Promise<void> {

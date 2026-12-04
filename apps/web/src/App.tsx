@@ -6,6 +6,7 @@ import { CanvasPatchbay } from './canvas/CanvasPatchbay';
 import { XRayTab } from './dock/XRayTab';
 import { ParamsRunTab } from './dock/ParamsRunTab';
 import { ExportMcpTab } from './dock/ExportMcpTab';
+import { TestMcpTab } from './dock/TestMcpTab';
 import { StudioProvider, createStudioStore, useStudio, useStudioStore } from './state/store';
 import type { StudioStore } from './state/store';
 import { UiProvider, useUi } from './state/ui';
@@ -76,7 +77,7 @@ function Studio() {
         strip={<TopInstrumentStrip />}
         tray={<LeftModuleTray />}
         canvas={<CanvasPatchbay />}
-        panes={{ xray: <XRayTab />, params: <ParamsRunTab />, export: <ExportMcpTab /> }}
+        panes={{ xray: <XRayTab />, params: <ParamsRunTab />, mcp: <TestMcpTab />, export: <ExportMcpTab /> }}
       />
       <ImportInput />
       <SelectionFollower />

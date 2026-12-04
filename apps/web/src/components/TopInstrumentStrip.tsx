@@ -1,5 +1,5 @@
 // 52px instrument strip: wordmark, presets, param quick-bar, import, parity, export.
-import { FileJson, PanelRightClose, PanelRightOpen, ShieldCheck, Upload } from 'lucide-react';
+import { FileJson, PanelRightClose, PanelRightOpen, PlugZap, ShieldCheck, Upload } from 'lucide-react';
 import type { ParamNode } from '@hexpipes/engine';
 import { PRESETS } from '../presets';
 import { effectiveParams, useStudio, useStudioStore } from '../state/store';
@@ -80,17 +80,33 @@ export function TopInstrumentStrip() {
       ) : null}
 
       <div className="strip__actions">
-        <button type="button" className="btn btn--ghost" onClick={() => ui.openImport.current('auto')} title="Import records (.json) or a pipe (.hexpipe.json)">
+        <button
+          type="button"
+          className="btn btn--ghost"
+          aria-label="Import JSON"
+          onClick={() => ui.openImport.current('auto')}
+          title="Import records (.json) or a pipe (.hexpipe.json)"
+        >
           <Upload size={14} aria-hidden="true" />
           <span className="btn__label">Import JSON</span>
         </button>
-        <button type="button" className="btn btn--ghost" onClick={run} title="Run the compiled MCP runner in the browser and compare outputs">
+        <button type="button" className="btn btn--ghost" aria-label="Run parity" onClick={run} title="Run the compiled MCP runner in the browser and compare outputs">
           <ShieldCheck size={14} aria-hidden="true" />
           <span className="btn__label">Run parity</span>
         </button>
         <span className="strip__badge">
           <ParityBadge parity={parity} compact />
         </span>
+        <button
+          type="button"
+          className="btn btn--ghost btn--mcp"
+          aria-label="Test MCP"
+          onClick={ui.requestMcpRun}
+          title="Run a live MCP handshake against the compiled server in this tab"
+        >
+          <PlugZap size={14} aria-hidden="true" />
+          <span className="btn__label">Test MCP</span>
+        </button>
         <button type="button" className="btn btn--copper" onClick={() => ui.show('export')}>
           <FileJson size={14} aria-hidden="true" />
           Export MCP

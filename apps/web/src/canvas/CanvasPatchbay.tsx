@@ -36,6 +36,7 @@ function isNodeKind(value: string): value is NodeKind {
 export function CanvasPatchbay() {
   const store = useStudioStore();
   const graph = useStudio((s) => s.graph);
+  const sourceFeeds = useStudio((s) => s.sourceFeeds);
   const result = useStudio((s) => s.lastResult);
   const params = useStudio((s) => s.params);
   const selection = useStudio((s) => s.selection);
@@ -431,6 +432,7 @@ export function CanvasPatchbay() {
             wiringFrom={wire?.from ?? null}
             snapTarget={wire?.snap ?? null}
             flashNodes={flashNodes}
+            sourceFeeds={sourceFeeds}
             onNodePointerDown={onNodePointerDown}
             onOutputPointerDown={onOutputPointerDown}
             onOutputArm={onOutputArm}

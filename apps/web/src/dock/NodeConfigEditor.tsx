@@ -1,7 +1,7 @@
 // Inline config editors. Structured forms for common kinds, raw JSON for everything.
 import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Plus, Radio, Trash2, Upload } from 'lucide-react';
+import { Github, LoaderCircle, Plus, Radio, RotateCcw, Trash2, Upload } from 'lucide-react';
 import { AGG_KINDS, PARAM_TYPES, PREDICATE_OPS } from '@hexpipes/engine';
 import type {
   AggKind,
@@ -16,6 +16,9 @@ import type {
   PredicateOp,
 } from '@hexpipes/engine';
 import { formatJsonInline, parseLooseValue } from '../lib/nodeKinds';
+import { SelectField } from '../components/SelectField';
+import { GITHUB_QUICK_REPOS } from '../io/liveFetch';
+import type { SourceFeedMeta } from '../state/store';
 
 type Edit = (config: unknown, historyKey?: string) => void;
 
@@ -104,53 +107,60 @@ function FilterEditor(props: { node: Extract<PipeNode, { kind: 'filter' }>; edit
       <ol className="pred-list">
         {preds.map((p, i) => {
           const unary = p.op === 'exists' || p.op === 'not_exists';
+          const n = i + 1;
           return (
-            <li key={i} className="pred">
-              <input
-                className="field field--mono pred__field"
-                value={p.field}
-                title={p.field}
-                aria-label={'Predicate ' + (i + 1) + ' field'}
-                placeholder="field.path"
-                onChange={(e) => setPred(i, { ...p, field: e.target.value }, 'field')}
-              />
-              <select
-                className="field pred__op"
-                value={p.op}
-                aria-label={'Predicate ' + (i + 1) + ' operator'}
-                onChange={(e) => {
-                  const op = e.target.value as PredicateOp;
-                  const next: Predicate = { field: p.field, op };
-                  if (op !== 'exists' && op !== 'not_exists') next.value = p.value ?? (op === 'in' ? [] : '');
-                  setPred(i, next, 'op');
-                }}
-              >
-                {PREDICATE_OPS.map((op) => (
-                  <option key={op} value={op}>
-                    {OP_LABEL[op]}
-                  </option>
-                ))}
-              </select>
+            <li key={i} className="pred-card" data-testid="pred-card">
+              <div className="pred-card__row">
+                <input
+                  className="field field--mono"
+                  value={p.field}
+                  title={p.field}
+                  aria-label={'Predicate ' + n + ' field'}
+                  placeholder="field.path"
+                  spellCheck={false}
+                  onChange={(e) => setPred(i, { ...p, field: e.target.value }, 'field')}
+                />
+                <SelectField
+                  value={p.op}
+                  aria-label={'Predicate ' + n + ' operator'}
+                  onChange={(e) => {
+                    const op = e.target.value as PredicateOp;
+                    const next: Predicate = { field: p.field, op };
+                    if (op !== 'exists' && op !== 'not_exists') next.value = p.value ?? (op === 'in' ? [] : '');
+                    setPred(i, next, 'op');
+                  }}
+                >
+                  {PREDICATE_OPS.map((op) => (
+                    <option key={op} value={op}>
+                      {OP_LABEL[op]}
+                    </option>
+                  ))}
+                </SelectField>
+                <button
+                  type="button"
+                  className="icon-btn icon-btn--danger"
+                  aria-label={'Remove predicate ' + n}
+                  title={'Remove predicate ' + n}
+                  onClick={() => props.edit({ ...config, predicates: preds.filter((_, j) => j !== i) })}
+                >
+                  <Trash2 size={13} aria-hidden="true" />
+                </button>
+              </div>
               {unary ? (
-                <span className="pred__value pred__value--none">no value</span>
+                <p className="pred-card__note">Checks field presence — no value needed</p>
               ) : (
-                <span className="pred__value">
+                <div className="pred-card__value">
+                  <span className="pred-card__label" aria-hidden="true">
+                    {p.op === 'in' ? 'List' : 'Value'}
+                  </span>
                   <LooseInput
-                    label={'Predicate ' + (i + 1) + ' value'}
+                    label={'Predicate ' + n + (p.op === 'in' ? ' list' : ' value')}
                     value={p.value}
-                    placeholder={p.op === 'in' ? '["a","b"]' : 'value or {{param}}'}
+                    placeholder={p.op === 'in' ? '["a", "b"]' : p.op === 'regex' ? 'pattern' : 'value or {{param}}'}
                     onChange={(value) => setPred(i, { ...p, value }, 'value')}
                   />
-                </span>
+                </div>
               )}
-              <button
-                type="button"
-                className="icon-btn icon-btn--danger"
-                aria-label={'Remove predicate ' + (i + 1)}
-                onClick={() => props.edit({ ...config, predicates: preds.filter((_, j) => j !== i) })}
-              >
-                <Trash2 size={13} aria-hidden="true" />
-              </button>
             </li>
           );
         })}
@@ -325,8 +335,7 @@ function GroupEditor(props: { node: Extract<PipeNode, { kind: 'group' }>; edit: 
         {aggs.map((a, i) => (
           <li key={i} className="pred">
             <input className="field field--mono pred__field" value={a.as} aria-label={'Aggregate ' + (i + 1) + ' output field'} onChange={(e) => setAgg(i, { ...a, as: e.target.value }, 'as')} />
-            <select
-              className="field pred__op"
+            <SelectField
               value={a.kind}
               aria-label={'Aggregate ' + (i + 1) + ' kind'}
               onChange={(e) => {
@@ -341,7 +350,7 @@ function GroupEditor(props: { node: Extract<PipeNode, { kind: 'group' }>; edit: 
                   {k}
                 </option>
               ))}
-            </select>
+            </SelectField>
             {a.kind === 'count' ? (
               <span className="pred__value pred__value--none">all records</span>
             ) : (
@@ -369,7 +378,113 @@ export type SourceTools = {
   liveStatus: string | null;
   onToggleLive(on: boolean): void;
   onImport(): void;
+  /** Offers the live GitHub repository panel (GitHub triage pipes). */
+  githubAvailable?: boolean;
+  feed?: SourceFeedMeta;
+  onFetchGitHub?(repo: string): void;
+  onResetFeed?(): void;
 };
+
+/** `Bundled`, `Live · label`, or `Cached · label` for a source's records. */
+export function FeedPill(props: { feed: SourceFeedMeta | undefined; compact?: boolean }) {
+  const feed = props.feed;
+  if (feed?.loading) {
+    return (
+      <span className="feed-pill feed-pill--busy">
+        <LoaderCircle size={11} className="spin" aria-hidden="true" />
+        Fetching
+      </span>
+    );
+  }
+  if (!feed || feed.mode === 'bundled') return <span className="feed-pill">Bundled</span>;
+  const word = feed.mode === 'live' ? 'Live' : 'Cached';
+  return (
+    <span className={'feed-pill feed-pill--' + feed.mode} title={word + ' data from ' + (feed.label ?? 'a live feed')}>
+      <span className="feed-pill__dot" aria-hidden="true" />
+      {word}
+      {feed.label && !props.compact ? <span className="feed-pill__label">{feed.label}</span> : null}
+    </span>
+  );
+}
+
+/** Live GitHub repository picker for the triage pipe's source node. */
+export function GitHubLivePanel(props: { feed: SourceFeedMeta | undefined; onFetch(repo: string): void; onReset(): void }) {
+  const { feed } = props;
+  const id = useId();
+  const [repo, setRepo] = useState(feed?.label && feed.mode !== 'bundled' ? feed.label : 'vitejs/vite');
+  const loading = feed?.loading === true;
+  const isLive = !!feed && feed.mode !== 'bundled';
+  return (
+    <section className="live-panel" aria-label="Live GitHub repository" data-testid="github-live-panel">
+      <div className="live-panel__head">
+        <span className="live-panel__title">
+          <Github size={14} aria-hidden="true" />
+          Live GitHub repository
+        </span>
+        <span role="status">
+          <FeedPill feed={feed} />
+        </span>
+      </div>
+      <form
+        className="live-panel__form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!loading) props.onFetch(repo);
+        }}
+      >
+        <label htmlFor={id} className="sr-only">
+          Repository (owner/repo)
+        </label>
+        <input
+          id={id}
+          className="field field--mono"
+          value={repo}
+          placeholder="owner/repo"
+          spellCheck={false}
+          autoComplete="off"
+          aria-describedby={id + '-help'}
+          aria-invalid={feed?.error ? true : undefined}
+          onChange={(e) => setRepo(e.target.value)}
+        />
+        <button type="submit" className="btn btn--copper btn--sm" disabled={loading || repo.trim() === ''}>
+          {loading ? <LoaderCircle size={13} className="spin" aria-hidden="true" /> : <Radio size={13} aria-hidden="true" />}
+          {loading ? 'Fetching…' : 'Fetch live'}
+        </button>
+      </form>
+      <div className="live-panel__quick" role="group" aria-label="Example repositories">
+        {GITHUB_QUICK_REPOS.map((r) => (
+          <button
+            key={r}
+            type="button"
+            className={'chip-btn' + (feed?.label === r && isLive ? ' is-active' : '')}
+            disabled={loading}
+            onClick={() => {
+              setRepo(r);
+              props.onFetch(r);
+            }}
+          >
+            {r}
+          </button>
+        ))}
+      </div>
+      {feed?.error ? (
+        <p className="form-error" role="alert">
+          {feed.error} Your current records are unchanged.
+        </p>
+      ) : (
+        <p id={id + '-help'} className="form-hint">
+          Public issues, newest activity first, pull requests removed. One request per repo per session (GitHub allows 60 an hour without sign-in).
+        </p>
+      )}
+      {isLive ? (
+        <button type="button" className="btn btn--ghost btn--sm live-panel__reset" onClick={props.onReset} disabled={loading}>
+          <RotateCcw size={13} aria-hidden="true" />
+          Reset to bundled
+        </button>
+      ) : null}
+    </section>
+  );
+}
 
 function SourceEditor(props: { node: Extract<PipeNode, { kind: 'source' }>; tools: SourceTools }) {
   const count = Array.isArray(props.node.config.records) ? props.node.config.records.length : 0;
@@ -378,32 +493,50 @@ function SourceEditor(props: { node: Extract<PipeNode, { kind: 'source' }>; tool
     <div className="editor">
       <Row label="Records">
         <span className="mono-readout">{count} inline</span>
+        <FeedPill feed={tools.feed} />
         <button type="button" className="btn btn--ghost btn--sm" onClick={tools.onImport}>
           <Upload size={13} aria-hidden="true" />
           Import JSON
         </button>
       </Row>
-      {tools.liveAvailable ? (
-        <Row label="Live feed">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={tools.liveEnabled}
-            className={'switch' + (tools.liveEnabled ? ' is-on' : '')}
-            onClick={() => tools.onToggleLive(!tools.liveEnabled)}
-          >
-            <span className="switch__knob" aria-hidden="true" />
-            <span className="switch__text">
-              <Radio size={12} aria-hidden="true" /> HN Algolia
-            </span>
-          </button>
-          {tools.liveStatus ? <span className="form-hint">{tools.liveStatus}</span> : null}
-        </Row>
+      {tools.githubAvailable && tools.onFetchGitHub && tools.onResetFeed ? (
+        <GitHubLivePanel feed={tools.feed} onFetch={tools.onFetchGitHub} onReset={tools.onResetFeed} />
       ) : null}
+      {tools.liveAvailable ? <HnLiveToggle tools={tools} /> : null}
     </div>
   );
 }
 
+/** The HN Algolia live feed switch with its status. */
+export function HnLiveToggle(props: { tools: Pick<SourceTools, 'liveEnabled' | 'liveStatus' | 'onToggleLive' | 'feed'> }) {
+  const { tools } = props;
+  return (
+    <section className="live-panel" aria-label="Live feed: HN Algolia" data-testid="hn-live-panel">
+      <div className="live-panel__head">
+        <span className="live-panel__title">
+          <Radio size={14} aria-hidden="true" />
+          Live feed: HN Algolia
+        </span>
+        <span role="status">
+          <FeedPill feed={tools.feed} />
+        </span>
+      </div>
+      <div className="live-panel__form">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={tools.liveEnabled}
+          className={'switch' + (tools.liveEnabled ? ' is-on' : '')}
+          onClick={() => tools.onToggleLive(!tools.liveEnabled)}
+        >
+          <span className="switch__knob" aria-hidden="true" />
+          <span className="switch__text">{tools.liveEnabled ? 'Live front page' : 'Use live front page'}</span>
+        </button>
+      </div>
+      {tools.liveStatus ? <p className="form-hint">{tools.liveStatus}</p> : <p className="form-hint">Fetches the current HN front page from the browser. Turning it off restores the bundled stories.</p>}
+    </section>
+  );
+}
 function UnionInfo(props: { node: PipeNode; graph: PipeGraph }) {
   const incoming = props.graph.edges.filter((e) => e.target === props.node.id).map((e) => e.id).sort();
   return (

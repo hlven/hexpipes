@@ -7,6 +7,7 @@ import { KindIcon } from '../lib/icons';
 import { NODE_H, NODE_W } from '../lib/geometry';
 import type { Point } from '../lib/geometry';
 import type { ErrorMarks, Focus, Lineage } from './analysis';
+import type { SourceFeedMeta } from '../state/store';
 
 type Props = {
   graph: PipeGraph;
@@ -22,6 +23,8 @@ type Props = {
   /** Node whose input jack the draft wire currently snaps to. */
   snapTarget: string | null;
   flashNodes: Set<string>;
+  /** Provenance of each source node's records. */
+  sourceFeeds?: { [nodeId: string]: SourceFeedMeta };
   onNodePointerDown(event: ReactPointerEvent, nodeId: string): void;
   onOutputPointerDown(event: ReactPointerEvent, nodeId: string): void;
   /** Keyboard path: arm a wire from this output jack. */
@@ -40,7 +43,33 @@ export function formatMs(ms: number): string {
   return ms.toFixed(0) + ' ms';
 }
 
-function Meter(props: { node: PipeNode; trace: NodeTrace | undefined; ran: boolean; paramValue: unknown }) {
+/** Footer provenance for a source card: Bundled, Live, or Cached, with the feed label. */
+function Provenance(props: { feed: SourceFeedMeta | undefined }) {
+  const feed = props.feed;
+  if (feed?.loading) return <span className="node__prov node__prov--busy">Fetching…</span>;
+  if (!feed || feed.mode === 'bundled') return <span className="node__prov">Bundled</span>;
+  const word = feed.mode === 'live' ? 'Live' : 'Cached';
+  return (
+    <span className={'node__prov node__prov--' + feed.mode} title={word + ' data from ' + (feed.label ?? 'a live feed')}>
+      {word}
+      {feed.label ? ' · ' + feed.label : ''}
+    </span>
+  );
+}
+
+/** Thin survival bar: patina share kept, cinnabar share dropped. */
+function SurvivalBar(props: { trace: NodeTrace }) {
+  const { inCount, droppedCount } = props.trace;
+  const kept = Math.max(0, Math.min(1, (inCount - droppedCount) / inCount));
+  const pct = Math.round(kept * 100);
+  return (
+    <span className="node__survival" role="img" aria-label={pct + '% of records kept, ' + (100 - pct) + '% dropped'} title={pct + '% kept · ' + droppedCount + ' dropped'}>
+      <span className="node__survival-kept" style={{ transform: 'scaleX(' + kept + ')' }} />
+    </span>
+  );
+}
+
+function Meter(props: { node: PipeNode; trace: NodeTrace | undefined; ran: boolean; paramValue: unknown; feed?: SourceFeedMeta }) {
   const { node, trace, ran } = props;
   if (node.kind === 'param') {
     return (
@@ -67,10 +96,13 @@ function Meter(props: { node: PipeNode; trace: NodeTrace | undefined; ran: boole
         <b>{trace.outCount}</b>
       </span>
       {trace.droppedCount > 0 ? <span className="meter__drop" title={trace.droppedCount + ' records dropped'}>−{trace.droppedCount}</span> : null}
+      {node.kind === 'source' ? <Provenance feed={props.feed} /> : null}
       <span className="meter__ms">{formatMs(trace.durationMs)}</span>
     </>
   );
 }
+
+const OPERATOR_KINDS = new Set<PipeNode['kind']>(['filter', 'transform', 'dedupe', 'sort', 'group', 'union']);
 
 export const NodeLayer = memo(function NodeLayer(props: Props) {
   const { graph, positions, nodeTraces, ran, marks, selectedNode, lineage, wiringFrom, snapTarget, flashNodes } = props;
@@ -146,9 +178,11 @@ export const NodeLayer = memo(function NodeLayer(props: Props) {
             <div className="node__summary" title={summary}>
               {summary}
             </div>
+            <span className="node__accent" aria-hidden="true" />
             <div className="node__meter">
-              <Meter node={node} trace={trace} ran={ran} paramValue={paramValue} />
+              <Meter node={node} trace={trace} ran={ran} paramValue={paramValue} feed={props.sourceFeeds?.[node.id]} />
             </div>
+            {OPERATOR_KINDS.has(node.kind) && trace && trace.inCount > 0 && trace.droppedCount > 0 ? <SurvivalBar trace={trace} /> : null}
             {meta.hasInput ? (
               <button
                 type="button"

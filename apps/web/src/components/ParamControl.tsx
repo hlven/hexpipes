@@ -1,6 +1,7 @@
 // One input per param node: select for enums, number field, toggle, or text field.
 import { useEffect, useState } from 'react';
 import type { ParamNode, ParamValue } from '@hexpipes/engine';
+import { SelectField } from './SelectField';
 
 type Props = {
   node: ParamNode;
@@ -27,9 +28,10 @@ export function ParamControl(props: Props) {
     const options = c.enum;
     const index = options.findIndex((o) => o === value);
     return (
-      <select
+      <SelectField
         id={id}
-        className={cls}
+        compact={compact}
+        className={cls.replace(/^field ?/, '')}
         value={index >= 0 ? String(index) : ''}
         aria-invalid={invalid || undefined}
         aria-describedby={describedBy}
@@ -45,7 +47,7 @@ export function ParamControl(props: Props) {
             {String(o)}
           </option>
         ))}
-      </select>
+      </SelectField>
     );
   }
   if (c.type === 'boolean') {

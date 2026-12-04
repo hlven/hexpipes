@@ -7,8 +7,9 @@ import { useStudio } from '../state/store';
 
 const TABS: { id: DockTab; label: string }[] = [
   { id: 'xray', label: 'X-Ray' },
-  { id: 'params', label: 'Params & Run' },
-  { id: 'export', label: 'Export MCP' },
+  { id: 'params', label: 'Params' },
+  { id: 'mcp', label: 'Test MCP' },
+  { id: 'export', label: 'Export' },
 ];
 
 function DockResizer() {

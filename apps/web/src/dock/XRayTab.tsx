@@ -5,12 +5,13 @@ import { AlertTriangle, ArrowRight } from 'lucide-react';
 import type { ExecutionResult, Json, PipeGraph, PipeNode, Record, ValidationError } from '@hexpipes/engine';
 import { effectiveParams, useStudio, useStudioStore } from '../state/store';
 import { useUi } from '../state/ui';
-import { setLiveFetch } from '../state/actions';
-import { HN_PRESET_ID } from '../presets';
+import { fetchGitHubLive, setLiveFetch } from '../state/actions';
+import { GITHUB_PRESET_ID, HN_PRESET_ID } from '../presets';
 import { KIND_META } from '../lib/nodeKinds';
 import { KindIcon } from '../lib/icons';
 import { formatMs } from '../canvas/NodeLayer';
-import { NodeConfigEditor } from './NodeConfigEditor';
+import { GitHubLivePanel, HnLiveToggle, NodeConfigEditor } from './NodeConfigEditor';
+import type { SourceTools } from './NodeConfigEditor';
 import { RecordsView } from './RecordsView';
 import type { RecordsViewMode } from './RecordsView';
 
@@ -89,13 +90,59 @@ function ErrorList(props: { errors: ValidationError[] }) {
   );
 }
 
+/** Source tools for one source node: live feeds, import, and its feed status. */
+function useSourceTools(nodeId: string | null): SourceTools {
+  const store = useStudioStore();
+  const ui = useUi();
+  const presetId = useStudio((s) => s.presetId);
+  const graphId = useStudio((s) => s.graph.id);
+  const live = useStudio((s) => s.liveFetch);
+  const feed = useStudio((s) => (nodeId ? s.sourceFeeds[nodeId] : undefined));
+  return {
+    liveAvailable: presetId === HN_PRESET_ID || graphId === HN_PRESET_ID,
+    liveEnabled: live.enabled,
+    liveStatus: live.message,
+    onToggleLive: (on) => void setLiveFetch(store, on),
+    onImport: () => ui.openImport.current('records'),
+    githubAvailable: presetId === GITHUB_PRESET_ID || graphId === GITHUB_PRESET_ID,
+    feed,
+    onFetchGitHub: (repo) => {
+      if (nodeId) void fetchGitHubLive(store, nodeId, repo);
+    },
+    onResetFeed: () => {
+      if (nodeId) store.dispatch({ type: 'resetSourceFeed', nodeId });
+    },
+  };
+}
+
+/** Live data controls on the overview, so a live feed is one click from landing. */
+function LiveDataShortcut(props: { graph: PipeGraph }) {
+  const store = useStudioStore();
+  const sourceId = props.graph.nodes.find((n) => n.kind === 'source')?.id ?? null;
+  const tools = useSourceTools(sourceId);
+  if (!sourceId || (!tools.githubAvailable && !tools.liveAvailable)) return null;
+  return (
+    <section className="live-shortcut" aria-label="Live data">
+      <div className="live-shortcut__head">
+        <h3 className="dock-h">Live data</h3>
+        <button type="button" className="link-btn live-shortcut__open" onClick={() => store.dispatch({ type: 'select', selection: { type: 'node', id: sourceId } })}>
+          Open {sourceId}
+        </button>
+      </div>
+      {tools.githubAvailable && tools.onFetchGitHub && tools.onResetFeed ? (
+        <GitHubLivePanel feed={tools.feed} onFetch={tools.onFetchGitHub} onReset={tools.onResetFeed} />
+      ) : (
+        <HnLiveToggle tools={tools} />
+      )}
+    </section>
+  );
+}
+
 function NodeInspector(props: { node: PipeNode; graph: PipeGraph; result: ExecutionResult; errors: ValidationError[] }) {
   const { node, graph, result } = props;
   const store = useStudioStore();
-  const ui = useUi();
   const params = useStudio((s) => s.params);
-  const presetId = useStudio((s) => s.presetId);
-  const live = useStudio((s) => s.liveFetch);
+  const sourceTools = useSourceTools(node.kind === 'source' ? node.id : null);
   const [stream, setStream] = useState<'out' | 'in'>('out');
   const [mode, setMode] = useState<RecordsViewMode>('table');
   const trace = result.nodeTraces[node.id];
@@ -144,13 +191,7 @@ function NodeInspector(props: { node: PipeNode; graph: PipeGraph; result: Execut
           node={node}
           graph={graph}
           edit={(config, historyKey) => store.dispatch({ type: 'editConfig', id: node.id, config, historyKey })}
-          sourceTools={{
-            liveAvailable: presetId === HN_PRESET_ID || graph.id === HN_PRESET_ID,
-            liveEnabled: live.enabled,
-            liveStatus: live.message,
-            onToggleLive: (on) => void setLiveFetch(store, on),
-            onImport: () => ui.openImport.current('records'),
-          }}
+          sourceTools={sourceTools}
         />
       </section>
       {node.kind !== 'param' ? (
@@ -243,6 +284,7 @@ function PipeOverview(props: { graph: PipeGraph; result: ExecutionResult }) {
           </dl>
         </section>
       ) : null}
+      <LiveDataShortcut graph={graph} />
       <RecordsView records={records} label="Pipe output" />
       <p className="form-hint">Select a node or wire on the canvas to inspect what flows through it.</p>
     </>

@@ -98,6 +98,9 @@ export const PRESETS: readonly Preset[] = SOURCES.map(load);
 
 export const DEFAULT_PRESET_ID = 'github-issue-triage';
 
+/** The GitHub triage preset: its source node can be replaced with a live repository's issues. */
+export const GITHUB_PRESET_ID = 'github-issue-triage';
+
 /** The live-fetch preset: its source node can be refreshed from HN Algolia. */
 export const HN_PRESET_ID = 'hn-signal-alchemist';
 

@@ -27,8 +27,19 @@ vi.mock('../src/parity/runCompiled', async (importOriginal) => {
   };
 });
 
+// Test MCP loads the compiled session module from a Blob URL; jsdom loads the same text from a data: URL.
+vi.mock('../src/parity/runMcpSession', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/parity/runMcpSession')>();
+  const loader = (text: string) => import(/* @vite-ignore */ 'data:text/javascript;base64,' + Buffer.from(text, 'utf8').toString('base64'));
+  return {
+    ...actual,
+    runMcpSession: (graph: Parameters<typeof actual.runMcpSession>[0], args: RuntimeParams) => actual.runMcpSession(graph, args, loader),
+  };
+});
+
 import { App } from '../src/App';
 import { createStudioStore } from '../src/state/store';
+import { SelectField } from '../src/components/SelectField';
 
 function renderStudio() {
   const store = createStudioStore();
@@ -122,7 +133,7 @@ describe('X-Ray', () => {
 describe('Params & Run', () => {
   it('renders a control per param and shows a type mismatch beside the input', () => {
     const { store } = renderStudio();
-    fireEvent.click(screen.getByRole('tab', { name: /Params & Run/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /^Params/ }));
     const pane = screen.getByTestId('params-tab');
     const label = within(pane).getByLabelText('label');
     expect(label.tagName).toBe('SELECT');
@@ -154,7 +165,7 @@ describe('import', () => {
 describe('parity badge', () => {
   it('shows Parity verified after Run parity', async () => {
     renderStudio();
-    fireEvent.click(screen.getByRole('tab', { name: 'Export MCP' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Export' }));
     const pane = await screen.findByTestId('export-tab');
     expect(within(pane).getAllByText('github-issue-triage-mcp.mjs').length).toBeGreaterThan(0);
     await act(async () => {
@@ -172,5 +183,80 @@ describe('parity badge', () => {
       await new Promise((r) => setTimeout(r, 10));
     });
     expect(screen.getByText(/^Parity failed · \/records\/0\//)).toBeInTheDocument();
+  });
+});
+
+describe('form controls', () => {
+  it('SelectField renders one native select with a single decorative chevron', () => {
+    const { container } = render(
+      <SelectField aria-label="Operator" defaultValue="b">
+        <option value="a">equals</option>
+        <option value="b">not contains</option>
+      </SelectField>,
+    );
+    const select = screen.getByRole('combobox', { name: 'Operator' });
+    expect(select.tagName).toBe('SELECT');
+    expect(select).toHaveClass('field', 'select-wrap__el');
+    const wrap = container.querySelector('.select-wrap') as HTMLElement;
+    expect(wrap.querySelectorAll('svg')).toHaveLength(1);
+    expect(wrap.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('renders filter predicates as two-line cards with full field and value inputs', () => {
+    const { container } = renderStudio();
+    fireEvent.pointerDown(container.querySelector('[data-node-id="open-labeled"]') as HTMLElement, { button: 0, pointerId: 3 });
+    fireEvent.pointerUp(window, { pointerId: 3 });
+    const pane = screen.getByTestId('xray-tab');
+    const cards = within(pane).getAllByTestId('pred-card');
+    expect(cards).toHaveLength(4);
+    const first = cards[0] as HTMLElement;
+    expect(within(first).getByRole('textbox', { name: 'Predicate 1 field' })).toHaveValue('labels');
+    expect(within(first).getByRole('combobox', { name: 'Predicate 1 operator' })).toHaveValue('contains');
+    expect(within(first).getByRole('textbox', { name: 'Predicate 1 value' })).toHaveValue('{{label}}');
+    const last = cards[3] as HTMLElement;
+    expect(within(last).getByText(/Checks field presence/)).toBeInTheDocument();
+    expect(within(last).queryByRole('textbox', { name: /value/ })).toBeNull();
+  });
+});
+
+describe('Test MCP', () => {
+  it('runs a live handshake from the strip and shows the payload reduction and protocol trace', async () => {
+    renderStudio();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Test MCP' }));
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    const pane = screen.getByTestId('mcp-tab');
+    expect(screen.getByRole('tab', { name: 'Test MCP' })).toHaveAttribute('aria-selected', 'true');
+    expect(within(pane).getByTestId('savings-badge')).toHaveTextContent(/^−\d+% payload$/);
+    expect(within(pane).getByText('Raw source')).toBeInTheDocument();
+    expect(within(pane).getByText('Parity verified')).toBeInTheDocument();
+    for (const method of ['initialize', 'notifications/initialized', 'tools/list', 'tools/call']) {
+      expect(within(pane).getByTestId('mcp-step-' + method)).toHaveClass('is-ok');
+    }
+    const call = within(pane).getByTestId('mcp-step-tools/call');
+    expect(within(call).getByRole('button', { expanded: true })).toBeInTheDocument();
+    expect(call.textContent).toContain('"jsonrpc": "2.0"');
+    expect(within(pane).getByTestId('mcp-step-initialize').querySelector('.mcp-step__wire')).toBeNull();
+  });
+});
+
+describe('live data', () => {
+  it('shows the live GitHub repository panel on the GitHub triage overview only', () => {
+    renderStudio();
+    const panel = within(screen.getByTestId('xray-tab')).getByTestId('github-live-panel');
+    expect(within(panel).getByLabelText('Repository (owner/repo)')).toHaveValue('vitejs/vite');
+    expect(within(panel).getByRole('button', { name: 'Fetch live' })).toBeEnabled();
+    expect(within(panel).getByRole('button', { name: 'facebook/react' })).toBeInTheDocument();
+    expect(within(panel).getByText('Bundled')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'CVE digest' }));
+    expect(within(screen.getByTestId('xray-tab')).queryByTestId('github-live-panel')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'HN signal' }));
+    expect(within(screen.getByTestId('xray-tab')).getByTestId('hn-live-panel')).toBeInTheDocument();
+  });
+
+  it('labels the source card with its provenance', () => {
+    const { container } = renderStudio();
+    expect(container.querySelector('[data-node-id="issues"] .node__prov')).toHaveTextContent('Bundled');
   });
 });

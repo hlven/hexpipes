@@ -43,6 +43,22 @@ export type LiveFetchState = {
   backup: Record[] | null;
 };
 
+/** Where a source node's records came from. Shown on the canvas card and in the source editor. */
+export type SourceFeedMeta = {
+  mode: 'bundled' | 'live' | 'cached';
+  /** `owner/repo` or `HN Algolia`. */
+  label?: string;
+  loading?: boolean;
+  error?: string | null;
+  /** Id of the request in flight; late answers with another id are dropped. */
+  requestId?: number;
+  /** The records the live fetch wrote, so any later replacement drops the live mark. */
+  records?: Record[];
+  /** Records to restore with Reset to bundled. */
+  bundled?: Record[];
+  fetchedAt?: number;
+};
+
 export type Snapshot = { graph: PipeGraph; params: RuntimeParams; presetId: string | null };
 
 export type StudioState = {
@@ -63,6 +79,11 @@ export type StudioState = {
   parity: ParityState;
   artifact: CompileResult | null;
   liveFetch: LiveFetchState;
+  /** Feed state per source node id. Nodes without an entry hold their bundled records. */
+  sourceFeeds: { [nodeId: string]: SourceFeedMeta };
+  /** Increments when the pipe is replaced, so in-flight fetches for the old pipe are cancelled. */
+  feedEpoch: number;
+  feedSeq: number;
   past: Snapshot[];
   future: Snapshot[];
   historyKey: string | null;
@@ -87,6 +108,10 @@ export type StudioAction =
   | { type: 'liveFetchSuccess'; records: Record[] }
   | { type: 'liveFetchFailure'; message: string }
   | { type: 'liveFetchOff' }
+  | { type: 'githubFetchStart'; nodeId: string; repo: string; requestId: number }
+  | { type: 'githubFetchSuccess'; nodeId: string; requestId: number; repo: string; records: Record[]; cached: boolean; fetchedAt: number }
+  | { type: 'githubFetchFailure'; nodeId: string; requestId: number; message: string; silent?: boolean }
+  | { type: 'resetSourceFeed'; nodeId: string }
   | { type: 'setParity'; parity: ParityState }
   | { type: 'setArtifact'; artifact: CompileResult | null }
   | { type: 'select'; selection: Selection }
@@ -171,7 +196,23 @@ function commit(state: StudioState, graph: PipeGraph, params: RuntimeParams, ext
     rejectedCycle: null,
     ...extra,
   };
-  return { ...next, selection: pruneSelection(next.selection, graph) };
+  return { ...next, selection: pruneSelection(next.selection, graph), sourceFeeds: pruneFeeds(next.sourceFeeds, graph) };
+}
+
+/** Drops live marks whose node is gone or whose records were replaced since the fetch. */
+function pruneFeeds(feeds: StudioState['sourceFeeds'], graph: PipeGraph): StudioState['sourceFeeds'] {
+  let changed = false;
+  const out: StudioState['sourceFeeds'] = {};
+  for (const [id, meta] of Object.entries(feeds)) {
+    const records = sourceRecords(graph, id);
+    const stale = records === null || (meta.mode !== 'bundled' && meta.records !== undefined && meta.records !== records);
+    if (stale && !meta.loading) {
+      changed = true;
+      continue;
+    }
+    out[id] = meta;
+  }
+  return changed ? out : feeds;
 }
 
 function replaceNode(graph: PipeGraph, id: string, update: (node: PipeNode) => PipeNode): PipeGraph {
@@ -217,6 +258,9 @@ export function createInitialState(presetId: string = DEFAULT_PRESET_ID): Studio
     parity: { status: 'idle' },
     artifact: null,
     liveFetch: LIVE_OFF,
+    sourceFeeds: {},
+    feedEpoch: 0,
+    feedSeq: 0,
     past: [],
     future: [],
     historyKey: null,
@@ -315,7 +359,7 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
       const preset = findPreset(action.id);
       if (!preset) return state;
       const graph = clonePresetGraph(action.id);
-      return commit({ ...state, ...pushHistory(state), liveFetch: LIVE_OFF }, graph, {}, {
+      return commit({ ...state, ...pushHistory(state), liveFetch: LIVE_OFF, sourceFeeds: {}, feedEpoch: state.feedEpoch + 1 }, graph, {}, {
         presetId: preset.id,
         selection: null,
         fitRequest: state.fitRequest + 1,
@@ -341,7 +385,7 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
       const message = imported.errors.length
         ? 'Loaded ' + action.fileName + ' with ' + imported.errors.length + ' validation error' + (imported.errors.length === 1 ? '' : 's') + '. See X-Ray.'
         : 'Loaded ' + imported.graph.name + ' from ' + action.fileName;
-      return commit({ ...state, ...pushHistory(state), liveFetch: LIVE_OFF }, imported.graph, {}, {
+      return commit({ ...state, ...pushHistory(state), liveFetch: LIVE_OFF, sourceFeeds: {}, feedEpoch: state.feedEpoch + 1 }, imported.graph, {}, {
         presetId: findPreset(imported.graph.id) ? imported.graph.id : null,
         selection: null,
         fitRequest: state.fitRequest + 1,
@@ -351,7 +395,12 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
 
     case 'liveFetchStart': {
       const backup = state.liveFetch.backup ?? sourceRecords(state.graph, action.nodeId);
-      return { ...state, liveFetch: { enabled: true, status: 'loading', message: 'Fetching HN Algolia…', nodeId: action.nodeId, backup } };
+      const prev = state.sourceFeeds[action.nodeId];
+      return {
+        ...state,
+        liveFetch: { enabled: true, status: 'loading', message: 'Fetching HN Algolia…', nodeId: action.nodeId, backup },
+        sourceFeeds: { ...state.sourceFeeds, [action.nodeId]: { ...(prev ?? { mode: 'bundled' }), label: 'HN Algolia', loading: true, error: null } },
+      };
     }
 
     case 'liveFetchSuccess': {
@@ -360,6 +409,10 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
       const graph = setSourceRecords(state.graph, live.nodeId, action.records);
       return commit(state, graph, state.params, {
         liveFetch: { ...live, status: 'live', message: action.records.length + ' live stories from HN Algolia' },
+        sourceFeeds: {
+          ...state.sourceFeeds,
+          [live.nodeId]: { mode: 'live', label: 'HN Algolia', loading: false, error: null, records: action.records, bundled: live.backup ?? undefined },
+        },
         ...notice(state, 'success', 'Fetched ' + action.records.length + ' live stories into ' + live.nodeId),
       });
     }
@@ -369,6 +422,9 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
       return {
         ...state,
         liveFetch: { ...LIVE_OFF, status: 'error', message: action.message },
+        sourceFeeds: state.liveFetch.nodeId
+          ? { ...state.sourceFeeds, [state.liveFetch.nodeId]: { mode: 'bundled', label: 'HN Algolia', loading: false, error: action.message } }
+          : state.sourceFeeds,
         ...notice(state, 'error', action.message + '. Kept the bundled sample records.'),
       };
     }
@@ -377,9 +433,68 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
       const live = state.liveFetch;
       if (live.nodeId && live.backup && live.status === 'live') {
         const graph = setSourceRecords(state.graph, live.nodeId, live.backup);
-        return commit(state, graph, state.params, { liveFetch: LIVE_OFF, ...notice(state, 'info', 'Restored the bundled sample records') });
+        const sourceFeeds = { ...state.sourceFeeds };
+        delete sourceFeeds[live.nodeId];
+        return commit(state, graph, state.params, { liveFetch: LIVE_OFF, sourceFeeds, ...notice(state, 'info', 'Restored the bundled sample records') });
       }
-      return { ...state, liveFetch: LIVE_OFF };
+      const sourceFeeds = { ...state.sourceFeeds };
+      if (live.nodeId) delete sourceFeeds[live.nodeId];
+      return { ...state, liveFetch: LIVE_OFF, sourceFeeds };
+    }
+
+    case 'githubFetchStart': {
+      if (sourceRecords(state.graph, action.nodeId) === null) return state;
+      const prev = state.sourceFeeds[action.nodeId] ?? { mode: 'bundled' as const };
+      return {
+        ...state,
+        feedSeq: Math.max(state.feedSeq, action.requestId),
+        sourceFeeds: { ...state.sourceFeeds, [action.nodeId]: { ...prev, loading: true, error: null, requestId: action.requestId, label: prev.mode === 'bundled' ? action.repo : prev.label } },
+      };
+    }
+
+    case 'githubFetchSuccess': {
+      const prev = state.sourceFeeds[action.nodeId];
+      const current = sourceRecords(state.graph, action.nodeId);
+      if (!prev || prev.requestId !== action.requestId || current === null) return state;
+      const bundled = prev.mode === 'bundled' ? current : prev.bundled;
+      const graph = setSourceRecords(state.graph, action.nodeId, action.records);
+      const meta: SourceFeedMeta = {
+        mode: action.cached ? 'cached' : 'live',
+        label: action.repo,
+        loading: false,
+        error: null,
+        records: action.records,
+        bundled,
+        fetchedAt: action.fetchedAt,
+      };
+      const verb = action.cached ? 'Loaded ' + action.records.length + ' cached issues' : 'Fetched ' + action.records.length + ' live issues';
+      return commit(state, graph, state.params, {
+        sourceFeeds: { ...state.sourceFeeds, [action.nodeId]: meta },
+        ...notice(state, 'success', verb + ' from ' + action.repo + ' into ' + action.nodeId),
+      });
+    }
+
+    case 'githubFetchFailure': {
+      const prev = state.sourceFeeds[action.nodeId];
+      if (!prev || prev.requestId !== action.requestId) return state;
+      // Records stay as they were: a failed fetch never overwrites data.
+      const meta: SourceFeedMeta = { ...prev, loading: false, error: action.silent ? null : action.message };
+      return {
+        ...state,
+        sourceFeeds: { ...state.sourceFeeds, [action.nodeId]: meta },
+        ...(action.silent ? {} : notice(state, 'error', action.message)),
+      };
+    }
+
+    case 'resetSourceFeed': {
+      const prev = state.sourceFeeds[action.nodeId];
+      if (!prev) return state;
+      const sourceFeeds = { ...state.sourceFeeds };
+      delete sourceFeeds[action.nodeId];
+      const liveFetch = state.liveFetch.nodeId === action.nodeId ? LIVE_OFF : state.liveFetch;
+      if (!prev.bundled || prev.mode === 'bundled') return { ...state, sourceFeeds, liveFetch };
+      const graph = setSourceRecords(state.graph, action.nodeId, prev.bundled);
+      return commit(state, graph, state.params, { sourceFeeds, liveFetch, ...notice(state, 'info', 'Restored the bundled sample records in ' + action.nodeId) });
     }
 
     case 'setParity':
