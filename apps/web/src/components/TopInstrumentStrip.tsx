@@ -19,6 +19,7 @@ export function TopInstrumentStrip() {
   const params = useStudio((s) => s.params);
   const { parity, run } = useRunParity();
   const paramNodes = graph.nodes.filter((n): n is ParamNode => n.kind === 'param');
+  const hasLive = graph.nodes.some((n) => n.kind === 'source' && n.config.live !== undefined);
   const values = effectiveParams(graph, params);
 
   return (
@@ -101,7 +102,7 @@ export function TopInstrumentStrip() {
           <span className="btn__label">Run parity</span>
         </button>
         <span className="strip__badge">
-          <ParityBadge parity={parity} compact />
+          <ParityBadge parity={parity} compact hasLive={hasLive} />
         </span>
         <button
           type="button"

@@ -199,12 +199,27 @@ function SortEditor(props: { node: Extract<PipeNode, { kind: 'sort' }>; edit: Ed
           onChange={(e) => {
             const raw = e.target.value.trim();
             const next: { [key: string]: unknown } = { ...config };
-            if (raw === '') delete next.limit;
-            else next.limit = /^\d+$/.test(raw) ? Number(raw) : raw;
+            if (raw === '') {
+              delete next.limit;
+              delete next.slice;
+            } else {
+              next.limit = /^\d+$/.test(raw) ? Number(raw) : raw;
+            }
             props.edit(next, key + ':limit');
           }}
         />
       </Row>
+      {config.limit !== undefined ? (
+        <Row label="Keep">
+          <Seg
+            label="Slice end"
+            value={config.slice ?? 'head'}
+            options={['head', 'tail'] as const}
+            onChange={(slice) => props.edit(slice === 'head' ? { ...config, slice: undefined } : { ...config, slice })}
+          />
+          <span className="form-hint">{config.slice === 'tail' ? 'last items' : 'first items'}</span>
+        </Row>
+      ) : null}
     </div>
   );
 }
@@ -473,7 +488,7 @@ export function GitHubLivePanel(props: { feed: SourceFeedMeta | undefined; onFet
         </p>
       ) : (
         <p id={id + '-help'} className="form-hint">
-          Public issues, newest activity first, pull requests removed. One request per repo per session (GitHub allows 60 an hour without sign-in).
+          Preview loads the latest open issues on page 1 (PRs excluded) into the snapshot. To refresh on every Kiro call, switch Export mode to Live GitHub.
         </p>
       )}
       {isLive ? (

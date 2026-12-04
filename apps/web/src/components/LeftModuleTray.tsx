@@ -94,7 +94,7 @@ export function LeftModuleTray() {
             if (ui.soundOn) playPatchClick('tap');
           }}
           aria-label="Resurrect 2008 Yahoo! Pipe"
-          title="Import a classic 2008 Yahoo! Pipes JSON export and rebuild it as a HEXPIPES pipe"
+          title="Import a 2008-format Yahoo! Pipes JSON reconstruction and rebuild it as a HEXPIPES pipe"
         >
           <History size={15} strokeWidth={1.75} aria-hidden="true" />
           {!collapsed ? <span>Resurrect 2008 Yahoo! Pipe</span> : null}

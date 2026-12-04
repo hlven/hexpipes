@@ -1,4 +1,10 @@
-// Live HN Algolia fetch, straight from the browser. No backend.
+// Live HN Algolia and GitHub Issues fetch, straight from the browser. No backend.
+import {
+  deriveGithubIssuePriority,
+  githubIssuesApiUrl,
+  isValidGithubRepo,
+  normalizeGithubIssue,
+} from '@hexpipes/engine';
 import type { Record } from '@hexpipes/engine';
 
 export const HN_ALGOLIA_URL = 'https://hn.algolia.com/api/v1/search?tags=front_page&hitsPerPage=50';
@@ -91,78 +97,19 @@ export function clearGitHubCache(): void {
 }
 
 export function githubIssuesUrl(repo: string): string {
-  const [owner, name] = repo.split('/') as [string, string];
-  return 'https://api.github.com/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(name) + '/issues?state=open&per_page=100&sort=updated';
+  return githubIssuesApiUrl(repo);
 }
-
-const TIER_5 = ['critical', 'blocker', 'p0', 'sev1', 'sev-1', 'severity: critical', 'urgent'];
-const TIER_4 = ['security', 'vulnerability', 'regression', 'crash', 'p1', 'severity: high', 'high priority'];
-const TIER_3 = ['bug', 'defect', 'performance', 'perf'];
-const TIER_2 = ['feature', 'enhancement', 'feat'];
 
 /**
- * Deterministic 1-5 priority from labels and discussion volume: the strongest
- * label tier sets the base, and a busy thread (8+ comments) adds one, capped at 5.
+ * Deterministic 1-5 priority from labels and discussion volume (shared with @hexpipes/engine).
  */
 export function derivePriority(labels: readonly string[], comments: number): number {
-  const has = (words: readonly string[]) => labels.some((l) => words.some((w) => l.includes(w)));
-  const base = has(TIER_5) ? 5 : has(TIER_4) ? 4 : has(TIER_3) ? 3 : has(TIER_2) ? 2 : 1;
-  return Math.min(5, base + (comments >= 8 ? 1 : 0));
+  return deriveGithubIssuePriority(labels, comments);
 }
 
-function str(value: unknown): string | null {
-  return typeof value === 'string' ? value : null;
-}
-
-function num(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) ? value : 0;
-}
-
-const CANONICAL_TAG_RULES: ReadonlyArray<readonly [string, RegExp]> = [
-  ['bug', /\b(bug|defect|regression|crash)\b|^p[0-5][-: ]|type:\s*bug/i],
-  ['security', /\b(security|vuln|vulnerability|cve)\b/i],
-  ['perf', /\b(perf|performance)\b/i],
-  ['feature', /\b(feat|feature|enhancement)\b/i],
-];
-
-/** Maps one GitHub REST issue onto the github-issue-triage record schema. */
+/** Maps one GitHub REST issue onto the github-issue-triage record schema (shared with @hexpipes/engine). */
 export function normalizeGitHubIssue(item: Record, repo: string): Record {
-  const rawLabels = Array.isArray(item.labels) ? item.labels : [];
-  const baseLabels = rawLabels
-    .map((l) => (typeof l === 'string' ? l : isPlainObject(l) ? str(l.name) : null))
-    .filter((l): l is string => l !== null && l !== '')
-    .map((l) => l.toLowerCase());
-  const labelSet = new Set(baseLabels);
-  for (const label of baseLabels) {
-    for (const [canonical, pattern] of CANONICAL_TAG_RULES) {
-      if (pattern.test(label)) labelSet.add(canonical);
-    }
-  }
-  const labels = [...labelSet];
-  const comments = num(item.comments);
-  const user = isPlainObject(item.user) ? str(item.user.login) : null;
-  const assignee = isPlainObject(item.assignee) ? str(item.assignee.login) : null;
-  const reactions = isPlainObject(item.reactions) ? num(item.reactions.total_count) : 0;
-  const author = user ?? 'ghost';
-  return {
-    id: num(item.id),
-    number: num(item.number),
-    title: str(item.title) ?? '',
-    state: str(item.state) ?? 'open',
-    labels,
-    priority: derivePriority(labels, comments),
-    comments,
-    reactions,
-    // `user.login` keeps the preset's rename step working; `author` is the flat form.
-    user: { login: author },
-    author,
-    assignee,
-    team: null,
-    createdAt: str(item.created_at) ?? '',
-    updatedAt: str(item.updated_at) ?? '',
-    url: str(item.html_url) ?? '',
-    repo,
-  };
+  return normalizeGithubIssue(item, repo);
 }
 
 /**
@@ -172,7 +119,7 @@ export function normalizeGitHubIssue(item: Record, repo: string): Record {
  */
 export async function fetchGitHubIssues(repoSlug: string, options: GitHubFetchOptions = {}): Promise<GitHubFetchResult> {
   const repo = repoSlug.trim();
-  if (!GITHUB_REPO_PATTERN.test(repo)) {
+  if (!isValidGithubRepo(repo)) {
     return { ok: false, message: 'Enter a repository as owner/repo, for example vitejs/vite' };
   }
   const outer = options.signal;

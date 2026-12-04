@@ -4,7 +4,7 @@ Yahoo! Pipes (2007-2015) brought back as a browser visual dataflow studio that c
 
 [Live Studio](https://hlven.github.io/hexpipes/) | [Repository](https://github.com/hlven/hexpipes) | [MIT License](./LICENSE)
 
-Build a JSON or feed pipeline in the browser, inspect records at every wire, check browser-to-MCP output parity live, and export a single-file Node ESM MCP server (`<pipe-id>-mcp.mjs`) plus a Kiro Power (`POWER.md`). No `npm install` needed to run exported servers under `kiro-cli`.
+Build a JSON or feed pipeline in the browser, inspect records at every wire, verify browser-to-MCP parity live, and export a single-file Node ESM MCP server (`<pipe-id>-mcp.mjs`) plus a Kiro Power (`POWER.md`). Exported servers run under `kiro-cli` with plain `node` and zero `npm install`, and GitHub triage exports can refresh live open issues on every Kiro call without re-exporting.
 
 Submission for Kiroween 2026 (Resurrection category).
 
@@ -12,15 +12,15 @@ Submission for Kiroween 2026 (Resurrection category).
 
 Yahoo! Pipes shut down in 2015, and local-first visual data plumbing mostly disappeared with it. Meanwhile, AI agents keep getting handed raw GitHub issue dumps, CVE feeds, and service logs straight inside the prompt window, where token counts blow up and filtering or aggregation can silently drift.
 
-HEXPIPES turns visual dataflow pipes into deterministic MCP tools:
+HEXPIPES turns visual dataflow pipes into deterministic, reusable MCP tools:
 
-- **Yahoo! Pipes (2007-2015) JSON import**: Drop a legacy Yahoo! Pipes export (`PIPE.working` envelope or `{ modules, wires }` using `fetch`, `textinput`, `numberinput`, `filter` `permit`/`block` with `terminal` parameter wires, `uniq`, `sort`, `truncate`, `rename`, `union`, `_OUTPUT`) into `Import JSON`, or click **Resurrect 2008 Yahoo! Pipe** to load a bundled 2008 pipe. The studio shows a migration report next to the original 2008 JSON and compiles the result straight into an MCP server and Kiro Power.
-- **Deterministic visual patchbay**: 9 pure operators (`source`, `param`, `filter`, `transform`, `dedupe`, `sort`, `group`, `union`, `output`) and 12 structured predicates, with no `eval` or `new Function`. Each node displays input/output counts, dropped counts, and execution time.
-- **Live public feeds**: Pull live open issues from any public GitHub repo (`owner/repo` via `api.github.com`, PRs stripped automatically) or live Hacker News stories (`hn.algolia.com`), with per-session caching and bundled offline fallback.
-- **X-Ray inspector and Cycle Guard**: Click any node or wire to inspect the exact records passing through it. Trying to wire a cycle is blocked immediately by a Kahn/Tarjan validator that reports the exact closed loop.
-- **In-browser MCP console**: The **Test MCP** tab imports the compiled server's JSON-RPC 2.0 handler directly in the browser and runs the full 4-step handshake (`initialize`, `notifications/initialized`, `tools/list`, `tools/call`) with live argument edits and a raw-vs-output UTF-8 payload comparison.
-- **Zero-dependency MCP export**: `Param` nodes generate a strict JSON Schema `inputSchema` and compile into a standalone Node ESM stdio server (`<pipe-id>-mcp.mjs`) using only Node built-ins (`node:readline`, `node:url`, `node:path`). Drop the file into `.kiro/settings/mcp.json` and run it with plain `node`.
-- **Browser-to-MCP parity**: The studio, `@hexpipes/mcp-server`, and exported `<pipe-id>-mcp.mjs` all execute the same bundled pure runner source (`RUNNER_SOURCE`). The UI verifies parity live via an ESM Blob import, and 12 `fast-check` property-based tests check invariants across randomized graphs.
+- **Live reusable GitHub MCP export**: Export `github-issue-triage` in **Snapshot** mode (deterministic embedded data) or **Live GitHub** mode (fixed public `owner/repo`, up to 100 latest open issues on the first API page, PRs excluded). In Live GitHub mode, every `tools/call` from `kiro-cli` fetches fresh open issues with built-in Node `fetch` (zero `npm install`, no redirects, 10s deadline, 2 MiB body cap, visible `isError` on throttling or upstream failure) and runs the exact same visual filter, dedupe, and ranking rules. Pass `HEXPIPES_OFFLINE=1` at any time to force the embedded snapshot.
+- **Yahoo! Pipes (2007-2015) JSON import**: Drop a legacy Yahoo! Pipes export (`PIPE.working` envelope or bare `{ modules, wires }`) into `Import JSON`, or click **Resurrect 2008 Yahoo! Pipe** to load a bundled 2008-format reconstruction. Supports `fetch`, `fetchdata`, `feedautodiscovery`, `itembuilder`, `textinput`, `urlinput`, `numberinput`, `filter` (`permit`/`block` with De Morgan inversion and `terminal` parameter wires), `uniq`, `sort`, `truncate`, `tail` (preserving incoming order for the last N items), `rename`, `union`, and `_OUTPUT`. Unsupported legacy modules (such as `loop` or `regex` transforms) are reported explicitly in the migration card rather than silently ignored.
+- **Deterministic visual patchbay**: 9 pure operators (`source`, `param`, `filter`, `transform`, `dedupe`, `sort`, `group`, `union`, `output`) and 12 structured predicates, with zero `eval` or `new Function`. Every node shows input/output counts, dropped counts, and microsecond latency. Workspace drafts persist automatically in `localStorage` across reload, with one-click reset to any preset.
+- **Live public feed previews**: Pull live open issues from any public GitHub repo (`owner/repo` via `api.github.com`) or live Hacker News stories (`hn.algolia.com`) right inside the Studio, with per-session caching and bundled offline fallback.
+- **X-Ray inspector and Cycle Guard**: Click any node or wire to inspect exact records mid-flight. Attempting to wire a cycle is blocked immediately by a Kahn/Tarjan validator showing the exact closed loop.
+- **In-browser MCP console**: The **Test MCP** tab imports the compiled server's JSON-RPC 2.0 protocol handler directly in the browser and executes all 4 steps (`initialize`, `notifications/initialized`, `tools/list`, `tools/call`) with editable tool arguments and exact UTF-8 payload comparison.
+- **Verified snapshot parity**: The Studio, `@hexpipes/mcp-server`, and exported `<pipe-id>-mcp.mjs` execute the exact same pure runner source (`RUNNER_SOURCE`), verified live in the browser via ESM Blob import and across randomized graphs by 12 `fast-check` property-based tests.
 
 ## Architecture
 
@@ -37,12 +37,12 @@ flowchart LR
     Canvas["Patchbay Canvas + Wire Telemetry"]
     XRay["X-Ray Inspector + Params + Test MCP"]
     Parity["In-Browser ESM Blob Parity Check"]
-    Export["Export .mjs / .hexpipe.json / .zip"]
+    Export["Export Snapshot or Live GitHub .mjs / .zip"]
   end
 
   subgraph Kiro["Kiro CLI 3.8 Integration"]
     MCP["@hexpipes/mcp-server (Official MCP SDK)"]
-    Standalone["Exported <pipe-id>-mcp.mjs (Node Stdio)"]
+    Standalone["Exported <pipe-id>-mcp.mjs (Node Stdio + Optional Live GitHub Refresh)"]
     Power["power/POWER.md + skills/pipe-compiler"]
   end
 
@@ -56,20 +56,21 @@ flowchart LR
 
 ## Included presets
 
-All four presets live as canonical `.hexpipe.json` files shared by the Studio and `@hexpipes/mcp-server`. Together they cover all 9 node kinds and all 12 predicate operators:
+All four presets ship as shared canonical `.hexpipe.json` files loaded identically by the Studio and `@hexpipes/mcp-server`, covering all 9 node kinds and all 12 predicate operators:
 
 | Preset | Pipeline | Runtime params |
 | --- | --- | --- |
-| **GitHub Issue Triage** | 36 issues (or live GitHub repo) -> Filter -> Dedupe -> Transform -> Sort -> Output | `label` (enum), `minPriority` (number) |
+| **GitHub Issue Triage** | 36 bundled issues (or live GitHub repo preview + Live GitHub MCP export) -> Filter -> Dedupe -> Transform -> Sort -> Output | `label` (enum), `minPriority` (number) |
 | **CVE Advisory Digest** | 2 feeds merged via Union -> Dedupe -> Filter -> Transform -> Sort | `minCvss` (number), `excludedVendor` (string) |
-| **HN Signal Alchemist** | 32 stories (or live HN Algolia API) -> Filter -> Engagement score -> Top-10 Sort | `minPoints` (number), `excludeKeyword` (string) |
+| **HN Signal Alchemist** | 32 stories (or live HN Algolia API preview) -> Filter -> Engagement score -> Top-10 Sort | `minPoints` (number), `excludeKeyword` (string) |
 | **Incident Log Autopsy** | 42 production logs -> Filter -> Group by service (all 7 aggregations) -> Sort | `minStatus` (number) |
 
 ## Quickstart
 
 ### Requirements
-- Node.js `>= 20` (exported `.mjs` servers run on Node `>= 18` with no dependencies)
-- Optional: `kiro-cli` for live MCP tool calls and Kiro Power install
+- Workspace build & test suite (`npm run verify`): Node.js `^22.22.2 || ^24.15.0 || >=26.0.0` (required by locked `jsdom@31` and `vitest@5` in `apps/web`).
+- Exported standalone `.mjs` servers: Node.js with ESM and built-in `fetch` (tested on Node 22 and Node 26), zero `npm install`.
+- Optional: `kiro-cli` for live MCP tool calls and Kiro Power install.
 
 ### Run the Studio locally
 ```bash
@@ -79,7 +80,7 @@ npm run dev
 Open `http://localhost:5173`.
 
 ### Run the full verification suite
-Builds all 3 packages, runs strict TypeScript checks (including tests), and executes all 382 tests (12 `fast-check` PBT properties plus real Node stdio E2E parity):
+Builds all 3 packages, runs strict TypeScript checks (including tests), and executes all 387 tests (12 `fast-check` PBT properties, mocked-HTTP live-mode stdio subprocess tests for A/B refresh, 429 throttling, and `HEXPIPES_OFFLINE=1`, plus real Node stdio E2E parity):
 ```bash
 npm run verify
 ```
@@ -104,8 +105,8 @@ kiro-cli chat --v3 --require-mcp-startup "Call list_pipes and run_pipe for githu
 kiro-cli powers install ./power
 ```
 
-### Run an exported standalone MCP server
-Download `<pipe-id>-mcp.mjs` from the Studio's **Export** tab and add it to `.kiro/settings/mcp.json`:
+### Run an exported standalone MCP server (snapshot or live GitHub refresh)
+Open the Studio's **Export** tab, pick **Snapshot** or **Live GitHub** (for example `vitejs/vite`), download `<pipe-id>-mcp.mjs`, and add it to `.kiro/settings/mcp.json`:
 ```json
 {
   "mcpServers": {
@@ -116,6 +117,7 @@ Download `<pipe-id>-mcp.mjs` from the Studio's **Export** tab and add it to `.ki
   }
 }
 ```
+To force embedded snapshot execution on a live-enabled server (for offline testing or deterministic replay), set `HEXPIPES_OFFLINE=1` in the server's `env`.
 
 ## Kiro setup (`.kiro/` directory)
 
@@ -137,10 +139,10 @@ During Property 11 (browser-to-MCP output parity), `fast-check` shrunk a failing
 
 | Package | Suites | Tests | Coverage |
 | --- | --- | --- | --- |
-| `@hexpipes/engine` | 9 | 128 | 12 `fast-check` PBT properties (P1-P12, including Yahoo! Pipes `block`/`permit` De Morgan complementarity), Yahoo! Pipes JSON importer, MCP session extractor, cycle oracle, `__proto__` regression, zero-`eval` check |
+| `@hexpipes/engine` | 9 | 131 | 12 `fast-check` PBT properties (P1-P12, including Yahoo! Pipes `block`/`permit` De Morgan complementarity), Yahoo! Pipes JSON importer & `tail` slice fidelity, mocked-HTTP live-mode stdio subprocess suite (A/B refresh, 429 throttling, `HEXPIPES_OFFLINE=1`), cycle oracle, `__proto__` regression, zero-`eval` check |
 | `@hexpipes/mcp-server` | 4 | 167 | Official MCP SDK integration, path-traversal and symlink guards, real Node stdio E2E parity across all 4 exported `.mjs` servers |
-| `@hexpipes/web` | 5 | 87 | Store reducer and Cycle Guard, Yahoo! Pipes auto-import and resurrection card, live GitHub/HN timeout/cache/abort tests, Live MCP Console handshake and UTF-8 savings, portaled combobox regression, 20-node/1,000-record perf test |
-| **Total** | **18** | **382** | **`npm run verify` exits 0** |
+| `@hexpipes/web` | 5 | 89 | Store reducer and Cycle Guard, Yahoo! Pipes auto-import and reconstruction card, live GitHub/HN timeout/cache/abort tests, Live GitHub export UI & `Snapshot parity verified` check, `localStorage` draft persistence & reset, Live MCP Console handshake and UTF-8 savings, portaled combobox regression, 20-node/1,000-record perf test |
+| **Total** | **18** | **387** | **`npm run verify` exits 0** |
 
 ## License
 

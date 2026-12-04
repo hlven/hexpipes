@@ -152,7 +152,7 @@ describe('fetchGitHubIssues', () => {
       return { ok: true, status: 200, json: async () => [ghIssue(1), ghIssue(2, { pull_request: { url: 'x' } }), ghIssue(3, { comments: 12, labels: [{ name: 'security' }] })] };
     };
     const result = await fetchGitHubIssues('acme/app', { fetchImpl, now: () => 42 });
-    expect(seen).toEqual([{ url: 'https://api.github.com/repos/acme/app/issues?state=open&per_page=100&sort=updated', accept: 'application/vnd.github+json' }]);
+    expect(seen).toEqual([{ url: 'https://api.github.com/repos/acme/app/issues?state=open&sort=updated&direction=desc&per_page=100', accept: 'application/vnd.github+json' }]);
     if (!result.ok) throw new Error(result.message);
     expect(result.cached).toBe(false);
     expect(result.records.map((r) => r.number)).toEqual([1, 3]);

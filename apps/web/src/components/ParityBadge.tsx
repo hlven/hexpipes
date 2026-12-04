@@ -1,14 +1,15 @@
 import type { ParityState } from '../state/store';
 
 /** Patina when the compiled runner matches the browser, cinnabar when it does not. */
-export function ParityBadge(props: { parity: ParityState; compact?: boolean }) {
-  const { parity, compact } = props;
+export function ParityBadge(props: { parity: ParityState; compact?: boolean; hasLive?: boolean }) {
+  const { parity, compact, hasLive } = props;
+  const verifiedLabel = hasLive ? 'Snapshot parity verified' : 'Parity verified';
   switch (parity.status) {
     case 'verified':
       return (
         <span className="badge badge--ok" role="status" title={'Compiled runner output hash ' + parity.outputHash}>
           <span className="badge__dot" aria-hidden="true" />
-          Parity verified{compact ? '' : ' · ' + parity.outputHash}
+          {verifiedLabel}{compact ? '' : ' · ' + parity.outputHash}
         </span>
       );
     case 'failed':

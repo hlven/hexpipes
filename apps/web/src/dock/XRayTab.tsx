@@ -1,12 +1,12 @@
 // X-Ray: telemetry, config editing, and payloads for the selected node or wire.
 // Reads only from the latest ExecutionResult; nothing here re-runs a node.
 import { useState } from 'react';
-import { AlertTriangle, ArrowRight, History, PlugZap } from 'lucide-react';
+import { AlertTriangle, ArrowRight, History, PlugZap, RotateCcw } from 'lucide-react';
 import type { ExecutionResult, Json, PipeGraph, PipeNode, Record, ValidationError } from '@hexpipes/engine';
 import { effectiveParams, useStudio, useStudioStore } from '../state/store';
 import { useUi } from '../state/ui';
 import { fetchGitHubLive, setLiveFetch } from '../state/actions';
-import { GITHUB_PRESET_ID, HN_PRESET_ID } from '../presets';
+import { DEFAULT_PRESET_ID, GITHUB_PRESET_ID, HN_PRESET_ID } from '../presets';
 import { KIND_META } from '../lib/nodeKinds';
 import { KindIcon } from '../lib/icons';
 import { formatMs } from '../canvas/NodeLayer';
@@ -263,7 +263,7 @@ function ResurrectionCard(props: { resurrection: Resurrection; graph: PipeGraph 
       <div className="resurrection__head">
         <span className="badge badge--ok">
           <span className="badge__dot" aria-hidden="true" />
-          {classic ? 'Resurrected from Yahoo! Pipes (2008)' : 'Resurrected from Yahoo! Pipes'}
+          {classic ? '2008-format Yahoo! Pipe reconstruction' : 'Resurrected from Yahoo! Pipes'}
         </span>
         <span className="resurrection__file" title={fileName}>{fileName}</span>
       </div>
@@ -339,21 +339,33 @@ function PipeOverview(props: { graph: PipeGraph; result: ExecutionResult }) {
           <div className="inspect-head__title">{graph.name}</div>
           <div className="inspect-head__sub">{graph.description}</div>
         </div>
-        {presetId && !resurrection ? (
-          <button
-            type="button"
-            className="btn btn--ghost btn--sm inspect-head__action"
-            aria-label="Resurrect 2008 Yahoo! Pipe"
-            title="Import a classic 2008 Yahoo! Pipes JSON export and rebuild it as a HEXPIPES pipe"
-            onClick={() => {
-              store.dispatch({ type: 'resurrectYahooPipe' });
-              ui.show('xray');
-            }}
-          >
-            <History size={13} aria-hidden="true" />
-            Resurrect 2008
-          </button>
-        ) : null}
+        <div className="inspect-head__actions">
+          {presetId && !resurrection ? (
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm inspect-head__action"
+              aria-label="Resurrect 2008 Yahoo! Pipe"
+              title="Import a 2008-format Yahoo! Pipes JSON reconstruction and rebuild it as a HEXPIPES pipe"
+              onClick={() => {
+                store.dispatch({ type: 'resurrectYahooPipe' });
+                ui.show('xray');
+              }}
+            >
+              <History size={13} aria-hidden="true" />
+              Resurrect 2008
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              title="Reset workspace and saved draft back to the default preset"
+              onClick={() => store.dispatch({ type: 'loadPreset', id: presetId ?? DEFAULT_PRESET_ID })}
+            >
+              <RotateCcw size={13} aria-hidden="true" />
+              Reset to preset
+            </button>
+          )}
+        </div>
       </header>
       {resurrection ? <ResurrectionCard resurrection={resurrection} graph={graph} /> : null}
       <Telemetry

@@ -7,6 +7,7 @@ import { CLASSIC_2008_YAHOO_PIPE_JSON, executePipe, validateGraph } from '@hexpi
 import type {
   CompileResult,
   ExecutionResult,
+  LiveGithubIssuesSource,
   NodeKind,
   ParamValue,
   PipeEdge,
@@ -122,6 +123,7 @@ export type StudioAction =
   | { type: 'githubFetchSuccess'; nodeId: string; requestId: number; repo: string; records: Record[]; cached: boolean; fetchedAt: number }
   | { type: 'githubFetchFailure'; nodeId: string; requestId: number; message: string; silent?: boolean }
   | { type: 'resetSourceFeed'; nodeId: string }
+  | { type: 'setSourceLive'; nodeId: string; live: LiveGithubIssuesSource | null }
   | { type: 'setParity'; parity: ParityState }
   | { type: 'setArtifact'; artifact: CompileResult | null }
   | { type: 'select'; selection: Selection }
@@ -277,6 +279,23 @@ export function createInitialState(presetId: string = DEFAULT_PRESET_ID): Studio
     fitRequest: 1,
     noticeSeq: 0,
     resurrection: null,
+  };
+}
+
+/** Builds a clean initial state from a previously saved workspace draft. */
+export function createStateFromDraft(draft: {
+  graph: PipeGraph;
+  params: RuntimeParams;
+  presetId: string | null;
+  resurrection: Resurrection | null;
+}): StudioState {
+  return {
+    ...createInitialState(DEFAULT_PRESET_ID),
+    graph: draft.graph,
+    presetId: draft.presetId,
+    params: draft.params,
+    ...execute(draft.graph, draft.params),
+    resurrection: draft.resurrection,
   };
 }
 
@@ -548,6 +567,17 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
         );
       }
       return commit(state, graph, state.params, { sourceFeeds, liveFetch, ...notice(state, 'info', 'Restored the bundled sample records in ' + action.nodeId) });
+    }
+
+    case 'setSourceLive': {
+      const target = state.graph.nodes.find((n) => n.id === action.nodeId);
+      if (!target || target.kind !== 'source') return state;
+      const graph = replaceNode(state.graph, action.nodeId, (n) => {
+        if (n.kind !== 'source') return n;
+        const nextConfig = { records: n.config.records, ...(action.live ? { live: action.live } : {}) };
+        return { ...n, config: nextConfig };
+      });
+      return commit({ ...state, ...pushHistory(state, 'live:' + action.nodeId) }, graph, state.params);
     }
 
     case 'setParity':

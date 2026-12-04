@@ -39,6 +39,7 @@ vi.mock('../src/parity/runMcpSession', async (importOriginal) => {
 
 import { App } from '../src/App';
 import { createStudioStore } from '../src/state/store';
+import { DRAFT_STORAGE_KEY, clearStudioDraft } from '../src/state/persistence';
 import { SelectField } from '../src/components/SelectField';
 
 function renderStudio() {
@@ -49,6 +50,7 @@ function renderStudio() {
 
 beforeEach(() => {
   runner.tamper = false;
+  clearStudioDraft();
 });
 
 describe('Studio shell', () => {
@@ -274,7 +276,7 @@ describe('Yahoo! Pipes resurrection', () => {
 
     const xray = screen.getByTestId('xray-tab');
     const card = within(xray).getByTestId('resurrection-card');
-    expect(within(card).getByText('Resurrected from Yahoo! Pipes (2008)')).toBeInTheDocument();
+    expect(within(card).getByText('2008-format Yahoo! Pipe reconstruction')).toBeInTheDocument();
     expect(within(card).getByText('8 sw-* → 7 HEXPIPES nodes')).toBeInTheDocument();
     expect(within(card).getByText('http://news.ycombinator.com/rss')).toBeInTheDocument();
     expect(within(card).getByText('0 warnings · ready for MCP export')).toBeInTheDocument();
@@ -325,5 +327,48 @@ describe('live data', () => {
   it('labels the source card with its provenance', () => {
     const { container } = renderStudio();
     expect(container.querySelector('[data-node-id="issues"] .node__prov')).toHaveTextContent('Bundled');
+  });
+
+  it('toggles Live GitHub export mode in Export tab, embeds live refresh, and labels Snapshot parity verified', async () => {
+    const { store } = renderStudio();
+    fireEvent.click(screen.getByRole('tab', { name: 'Export' }));
+    const pane = await screen.findByTestId('export-tab');
+    expect(within(pane).getByRole('button', { name: 'Download standalone MCP (.mjs)' })).toBeInTheDocument();
+    const livePanel = within(pane).getByTestId('live-export-panel');
+    fireEvent.click(within(livePanel).getByRole('radio', { name: 'Live GitHub' }));
+    expect(within(livePanel).getByLabelText('Live export GitHub repository')).toHaveValue('vitejs/vite');
+    expect(within(pane).getByRole('button', { name: 'Download live MCP (.mjs)' })).toBeEnabled();
+    // Invalid limit (e.g. 101) disables downloads so stale settings cannot be exported.
+    fireEvent.change(within(livePanel).getByLabelText('Live export issue limit'), { target: { value: '101' } });
+    expect(within(pane).getByRole('button', { name: 'Download live MCP (.mjs)' })).toBeDisabled();
+    fireEvent.change(within(livePanel).getByLabelText('Live export issue limit'), { target: { value: '30' } });
+    expect(within(pane).getByRole('button', { name: 'Download live MCP (.mjs)' })).toBeEnabled();
+    const compiled = store.getState().artifact;
+    expect(compiled?.ok).toBe(true);
+    if (compiled?.ok) {
+      expect(compiled.artifact.files.standaloneServer.contents).toContain('liveFetchGithubIssues');
+      expect(compiled.artifact.files.standaloneServer.contents).toContain('HEXPIPES_OFFLINE');
+    }
+    await act(async () => {
+      fireEvent.click(within(pane).getByRole('button', { name: 'Verify parity' }));
+      await new Promise((r) => setTimeout(r, 10));
+    });
+    expect(within(pane).getByText(/Snapshot parity verified · /)).toBeInTheDocument();
+  });
+
+  it('persists an imported Yahoo! Pipe draft in localStorage across reload and resets cleanly', () => {
+    const first = render(<App />);
+    const tray = screen.getByRole('complementary', { name: 'Module tray' });
+    fireEvent.click(within(tray).getByRole('button', { name: 'Resurrect 2008 Yahoo! Pipe' }));
+    expect(window.localStorage.getItem(DRAFT_STORAGE_KEY)).toContain('TechFeedAggregator2008');
+    first.unmount();
+
+    const reloaded = render(<App />);
+    const xray = screen.getByTestId('xray-tab');
+    expect(within(xray).getByTestId('resurrection-card')).toBeInTheDocument();
+    fireEvent.click(within(xray).getByRole('button', { name: 'Reset to preset' }));
+    expect(within(screen.getByTestId('xray-tab')).queryByTestId('resurrection-card')).toBeNull();
+    expect(window.localStorage.getItem(DRAFT_STORAGE_KEY)).toContain('github-issue-triage');
+    reloaded.unmount();
   });
 });

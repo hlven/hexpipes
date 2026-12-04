@@ -128,6 +128,7 @@ export function TestMcpTab(props: { loader?: McpModuleLoader }) {
 
   const stale = run.status === 'done' && run.revision !== revision;
   const report = run.status === 'done' ? run.report : null;
+  const hasLive = graph.nodes.some((n) => n.kind === 'source' && n.config.live !== undefined);
 
   return (
     <div className="dock-pane" data-testid="mcp-tab">
@@ -186,7 +187,7 @@ export function TestMcpTab(props: { loader?: McpModuleLoader }) {
               ) : report.allPassed && report.parity.parity && !report.isError ? (
                 <span className="badge badge--ok" title={'Output hash ' + report.parity.outputHash}>
                   <span className="badge__dot" aria-hidden="true" />
-                  Parity verified
+                  {hasLive ? 'Snapshot parity verified' : 'Parity verified'}
                 </span>
               ) : (
                 <span className="badge badge--err">

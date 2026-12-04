@@ -7,8 +7,9 @@ import { XRayTab } from './dock/XRayTab';
 import { ParamsRunTab } from './dock/ParamsRunTab';
 import { ExportMcpTab } from './dock/ExportMcpTab';
 import { TestMcpTab } from './dock/TestMcpTab';
-import { StudioProvider, createStudioStore, useStudio, useStudioStore } from './state/store';
+import { StudioProvider, createInitialState, createStateFromDraft, createStudioStore, useStudio, useStudioStore } from './state/store';
 import type { StudioStore } from './state/store';
+import { loadStudioDraft, saveStudioDraft } from './state/persistence';
 import { UiProvider, useUi } from './state/ui';
 import type { ImportMode } from './state/ui';
 import { useAutoParity } from './parity/useRunParity';
@@ -70,7 +71,41 @@ function AutoParity() {
   return null;
 }
 
-function Studio() {
+/** Persists workspace drafts after hydration; reports storage errors once. */
+function DraftPersistence(props: { enabled: boolean }) {
+  const store = useStudioStore();
+  const warned = useRef(false);
+  useEffect(() => {
+    if (!props.enabled) return;
+    let prev = store.getState();
+    return store.subscribe(() => {
+      const next = store.getState();
+      if (
+        next.graph === prev.graph &&
+        next.params === prev.params &&
+        next.presetId === prev.presetId &&
+        next.resurrection === prev.resurrection
+      ) {
+        prev = next;
+        return;
+      }
+      prev = next;
+      const saved = saveStudioDraft({
+        graph: next.graph,
+        params: next.params,
+        presetId: next.presetId,
+        resurrection: next.resurrection,
+      });
+      if (!saved.ok && !warned.current) {
+        warned.current = true;
+        store.dispatch({ type: 'notify', tone: 'error', message: saved.message });
+      }
+    });
+  }, [props.enabled, store]);
+  return null;
+}
+
+function Studio(props: { persistDraft: boolean }) {
   return (
     <>
       <StudioLayout
@@ -82,17 +117,23 @@ function Studio() {
       <ImportInput />
       <SelectionFollower />
       <AutoParity />
+      <DraftPersistence enabled={props.persistDraft} />
     </>
   );
 }
 
-/** The Studio. Opens GitHub Issue Triage, already executed, on first render. */
+/** The Studio. Restores any saved workspace draft before autosave attaches, or opens GitHub Issue Triage. */
 export function App(props: { store?: StudioStore }) {
-  const [store] = useState(() => props.store ?? createStudioStore());
+  const managed = props.store === undefined;
+  const [store] = useState(() => {
+    if (props.store) return props.store;
+    const draft = loadStudioDraft();
+    return createStudioStore(draft ? createStateFromDraft(draft) : createInitialState());
+  });
   return (
     <StudioProvider store={store}>
       <UiProvider>
-        <Studio />
+        <Studio persistDraft={managed} />
       </UiProvider>
     </StudioProvider>
   );
