@@ -19,20 +19,33 @@ function isObject(value: unknown): value is { [key: string]: unknown } {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+const MAX_LEGACY_PREVIEW_CHARS = 120_000;
+
 /** The legacy working graph as readable JSON. `PIPE.working` was often a JSON string. */
 export function legacyWorkingJson(value: unknown): string {
   let working: unknown = value;
   if (isObject(value) && isObject(value.PIPE)) {
     working = value.PIPE.working;
     if (typeof working === 'string') {
+      const rawText = working;
       try {
-        working = JSON.parse(working);
+        working = JSON.parse(rawText);
       } catch {
-        return working as string;
+        return rawText.length > MAX_LEGACY_PREVIEW_CHARS
+          ? rawText.slice(0, MAX_LEGACY_PREVIEW_CHARS) + '\n// … truncated for preview'
+          : rawText;
       }
     }
   }
-  return JSON.stringify(working, null, 2);
+  try {
+    const formatted = JSON.stringify(working, null, 2);
+    if (typeof formatted !== 'string') return '{}';
+    return formatted.length > MAX_LEGACY_PREVIEW_CHARS
+      ? formatted.slice(0, MAX_LEGACY_PREVIEW_CHARS) + '\n// … truncated for preview'
+      : formatted;
+  } catch {
+    return '// Legacy Yahoo! Pipes JSON preview omitted (deeply nested or non-serializable payload).';
+  }
 }
 
 const FLOW_TOP_Y = 200;

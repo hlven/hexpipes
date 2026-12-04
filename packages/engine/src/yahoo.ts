@@ -173,6 +173,16 @@ function scalarJson(value: unknown): Json {
 
 const NUMERIC_TEXT = /^\s*-?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?\s*$/;
 
+/** Parses only finite numbers and non-blank numeric strings; never calls Number() on objects. */
+function parseSafeFiniteNumber(value: unknown): number | undefined {
+  if (typeof value === "number") return Number.isFinite(value) ? value : undefined;
+  if (typeof value === "string" && NUMERIC_TEXT.test(value)) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  return undefined;
+}
+
 const FILTER_OPS: { [yahooOp: string]: PredicateOp } = {
   contains: "contains",
   doesnotcontain: "not_contains",
@@ -322,11 +332,16 @@ function layoutGraph(nodes: PipeNode[], edges: PipeEdge[], xyByNode: Map<string,
   if (!cramped) {
     const minX = Math.min(...spots.map((xy) => (xy as [number, number])[0]));
     const minY = Math.min(...spots.map((xy) => (xy as [number, number])[1]));
-    nodes.forEach((node, i) => {
-      const [x, y] = spots[i] as [number, number];
-      node.position = { x: Math.round(x - minX + MARGIN), y: Math.round(y - minY + MARGIN) };
+    const normalized = spots.map((xy) => {
+      const [x, y] = xy as [number, number];
+      return { x: Math.round(x - minX + MARGIN), y: Math.round(y - minY + MARGIN) };
     });
-    return "preserved";
+    if (normalized.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))) {
+      nodes.forEach((node, i) => {
+        node.position = normalized[i] as CanvasPosition;
+      });
+      return "preserved";
+    }
   }
 
   // Two rows: params along the top, the record flow left to right below them.
@@ -439,16 +454,21 @@ export function importYahooPipe(input: string | unknown, options: YahooImportOpt
   const typeOf = (yid: string): string => (moduleByYid.get(yid) as YahooModule).type;
   const isParamModule = (yid: string): boolean => Object.prototype.hasOwnProperty.call(PARAM_MODULES, typeOf(yid));
 
-  // --- Node ids.
+  // --- Node ids (Map avoids Object.prototype collisions on ids like "constructor" or "__proto__").
   const usedIds = new Set<string>();
+  const nodeIdLookup = new Map<string, string>();
+  const setNodeIdMap = (yid: string, id: string): void => {
+    nodeIdLookup.set(yid, id);
+    Object.defineProperty(report.nodeIdMap, yid, { value: id, enumerable: true, writable: true, configurable: true });
+  };
   const nodeIdFor = (module: YahooModule): string => {
-    const existing = report.nodeIdMap[module.yid];
+    const existing = nodeIdLookup.get(module.yid);
     if (existing !== undefined) return existing;
     const base = sanitizeNodeId(module.yid, module.type || "module");
     let id = base;
     for (let n = 2; usedIds.has(id); n++) id = base + "-" + n;
     usedIds.add(id);
-    report.nodeIdMap[module.yid] = id;
+    setNodeIdMap(module.yid, id);
     return id;
   };
 
@@ -471,8 +491,8 @@ export function importYahooPipe(input: string | unknown, options: YahooImportOpt
     paramNameByYid.set(module.yid, name);
     let defaultValue: string | number;
     if (paramType === "number") {
-      const parsed = Number(confEntry(module.conf.default).value);
-      defaultValue = Number.isFinite(parsed) ? parsed || 0 : 0;
+      const parsed = parseSafeFiniteNumber(confEntry(module.conf.default).value);
+      defaultValue = parsed !== undefined ? parsed || 0 : 0;
     } else {
       defaultValue = confText(module.conf.default) ?? "";
     }
@@ -500,9 +520,14 @@ export function importYahooPipe(input: string | unknown, options: YahooImportOpt
       recordLinks.push(link);
     }
   }
+  const consumedBindings = new Set<string>();
   const boundParam = (yid: string, entry: unknown): string | undefined => {
     const { terminal } = confEntry(entry);
-    return terminal === undefined ? undefined : bindings.get(yid + "\u0000" + terminal);
+    if (terminal === undefined) return undefined;
+    const key = yid + "\u0000" + terminal;
+    const name = bindings.get(key);
+    if (name !== undefined) consumedBindings.add(key);
+    return name;
   };
 
   // --- Bypass or omit unsupported legacy modules.
@@ -591,7 +616,8 @@ export function importYahooPipe(input: string | unknown, options: YahooImportOpt
             warnings.push(at + ": operator \"" + yahooOp + "\" has no HEXPIPES equivalent; the rule was skipped");
             return;
           }
-          const field = yahooField(confText(rule.field));
+          const fieldParam = boundParam(yid, rule.field);
+          const field = fieldParam !== undefined ? "{{" + fieldParam + "}}" : yahooField(confText(rule.field));
           const param = boundParam(yid, rule.value);
           let value: Json;
           if (param !== undefined) {
@@ -640,8 +666,10 @@ export function importYahooPipe(input: string | unknown, options: YahooImportOpt
         const keys = asList(conf.KEY);
         const first = isPlainObject(keys[0]) ? keys[0] : {};
         if (keys.length > 1) warnings.push(label + ": only the first of " + keys.length + " sort keys is used");
+        const fieldParam = boundParam(yid, first.field);
+        const field = fieldParam !== undefined ? "{{" + fieldParam + "}}" : yahooField(confText(first.field));
         const direction = (confText(first.dir) ?? "ASC").toUpperCase() === "DESC" ? "desc" : "asc";
-        nodes.set(yid, { id: id(), kind: "sort", config: { field: yahooField(confText(first.field)), direction } });
+        nodes.set(yid, { id: id(), kind: "sort", config: { field, direction } });
         break;
       }
       case "rename": {
@@ -676,8 +704,8 @@ export function importYahooPipe(input: string | unknown, options: YahooImportOpt
     if (param !== undefined) {
       limit = "{{" + param + "}}";
     } else {
-      const parsed = Number(confEntry(module.conf.count).value);
-      if (Number.isInteger(parsed) && parsed >= 0) limit = parsed;
+      const parsed = parseSafeFiniteNumber(confEntry(module.conf.count).value);
+      if (parsed !== undefined && Number.isInteger(parsed) && parsed >= 0) limit = parsed;
       else warnings.push(label + ": count " + JSON.stringify(confText(module.conf.count) ?? null) + " is not a non-negative integer; no limit applied");
     }
     if (module.type === "tail") {
@@ -696,8 +724,8 @@ export function importYahooPipe(input: string | unknown, options: YahooImportOpt
       recordLinks = recordLinks
         .filter((l) => l.target !== module.yid)
         .map((l) => (l.source === module.yid ? { ...l, source: upstreamYid } : l));
-      paramLinks = paramLinks.map((l) => (l.target === module.yid ? { ...l, target: upstreamYid } : l));
-      report.nodeIdMap[module.yid] = upstream.id;
+      paramLinks = paramLinks.map((l) => (l.target === module.yid ? { ...l, target: upstreamYid, terminal: l.target + "\u0000" + l.terminal } : l));
+      setNodeIdMap(module.yid, upstream.id);
       continue;
     }
     const config: SortNode["config"] = { field: TRUNCATE_ORDER_FIELD, direction: "asc" };
@@ -728,6 +756,14 @@ export function importYahooPipe(input: string | unknown, options: YahooImportOpt
       warnings.push(
         "Parameter \"" + paramNameByYid.get(link.source) + "\" was wired into " + typeOf(link.target) + " \"" + link.target +
           "\"; HEXPIPES " + target.kind + " nodes take no inputs, so the wire was dropped",
+      );
+      continue;
+    }
+    const bindingKey = link.terminal.includes("\u0000") ? link.terminal : link.target + "\u0000" + link.terminal;
+    if (!consumedBindings.has(bindingKey)) {
+      warnings.push(
+        "Parameter \"" + paramNameByYid.get(link.source) + "\" wired into terminal \"" + link.terminal + "\" of " + typeOf(link.target) + " \"" + link.target +
+          "\" is not supported and was dropped",
       );
       continue;
     }
