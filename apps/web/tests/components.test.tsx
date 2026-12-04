@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { executePipe } from '@hexpipes/engine';
 import type { CompiledMcpArtifact, Json, RuntimeParams } from '@hexpipes/engine';
+import type { ParityRun } from '../src/parity/runCompiled';
 
 // The browser loads the compiled runner from a Blob module URL, which jsdom
 // cannot do. The mock stands in for that loader; parity logic stays real.
@@ -11,17 +12,18 @@ const runner = vi.hoisted(() => ({
 
 vi.mock('../src/parity/runCompiled', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/parity/runCompiled')>();
-  const runCompiledOutput = async (artifact: CompiledMcpArtifact, params: RuntimeParams): Promise<Json | null> => {
+  const runCompiled = async (artifact: CompiledMcpArtifact, params: RuntimeParams): Promise<ParityRun> => {
     const graph = JSON.parse(artifact.files.pipeJson.contents);
-    const output = executePipe(graph, params).output as { records: Json[] } | null;
-    if (!runner.tamper || !output) return output;
-    return { ...output, records: [{ tampered: true }, ...output.records.slice(1)] } as Json;
+    const result = executePipe(graph, params);
+    const output = result.output as { records: Json[] } | null;
+    if (!runner.tamper || !output) return { output, errors: result.errors };
+    return { output: { ...output, records: [{ tampered: true }, ...output.records.slice(1)] } as Json, errors: result.errors };
   };
   return {
     ...actual,
-    runCompiledOutput,
-    verifyParity: (artifact: CompiledMcpArtifact, expected: Json | null, params: RuntimeParams) =>
-      actual.verifyParity(artifact, expected, params, runCompiledOutput),
+    runCompiled,
+    verifyParity: (artifact: CompiledMcpArtifact, expected: ParityRun, params: RuntimeParams) =>
+      actual.verifyParity(artifact, expected, params, runCompiled),
   };
 });
 

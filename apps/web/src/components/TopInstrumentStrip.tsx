@@ -8,7 +8,8 @@ import { useRunParity } from '../parity/useRunParity';
 import { ParityBadge } from './ParityBadge';
 import { ParamControl } from './ParamControl';
 
-const QUICK_PARAMS = 2;
+/** Inline controls shown in the strip on wide screens; the rest live in the dock. */
+const QUICK_PARAMS = 1;
 
 export function TopInstrumentStrip() {
   const store = useStudioStore();
@@ -48,22 +49,33 @@ export function TopInstrumentStrip() {
 
       {paramNodes.length > 0 ? (
         <div className="strip__params" aria-label="Live parameters">
-          {paramNodes.slice(0, QUICK_PARAMS).map((node) => (
-            <label key={node.id} className="quick-param" title={node.config.description}>
-              <span className="quick-param__name">{node.config.name}</span>
-              <ParamControl
-                compact
-                node={node}
-                value={values[node.config.name] ?? node.config.default}
-                onChange={(value) => store.dispatch({ type: 'setParam', name: node.config.name, value })}
-              />
-            </label>
-          ))}
-          {paramNodes.length > QUICK_PARAMS ? (
-            <button type="button" className="link-btn" onClick={() => ui.show('params')}>
-              +{paramNodes.length - QUICK_PARAMS} more
-            </button>
-          ) : null}
+          {/* Wide screens: one inline control. Narrower screens: only the pill, so nothing can overlap. */}
+          <div className="strip__params-inline">
+            {paramNodes.slice(0, QUICK_PARAMS).map((node) => (
+              <label key={node.id} className="quick-param" title={node.config.description}>
+                <span className="quick-param__name">{node.config.name}</span>
+                <ParamControl
+                  compact
+                  node={node}
+                  value={values[node.config.name] ?? node.config.default}
+                  onChange={(value) => store.dispatch({ type: 'setParam', name: node.config.name, value })}
+                />
+              </label>
+            ))}
+            {paramNodes.length > QUICK_PARAMS ? (
+              <button type="button" className="link-btn" onClick={() => ui.show('params')}>
+                +{paramNodes.length - QUICK_PARAMS} more
+              </button>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            className="pill pill--params"
+            onClick={() => ui.show('params')}
+            title="Open Params & Run in the dock"
+          >
+            Params ({paramNodes.length})
+          </button>
         </div>
       ) : null}
 

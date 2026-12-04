@@ -18,15 +18,26 @@ function isPlainObject(value: unknown): value is Record {
 
 /**
  * Fetches front-page stories and returns the `hits` array as records.
- * Aborts after `timeoutMs`; never throws.
+ * The whole exchange (headers and body) races a hard deadline: the request is
+ * aborted at `timeoutMs`, and the deadline promise rejects at the same moment,
+ * so a transport that ignores the abort signal still cannot hang the toggle.
+ * Never throws.
  */
 export async function fetchHnHits(
   fetchImpl: FetchLike = (input, init) => fetch(input, init),
   timeoutMs: number = LIVE_FETCH_TIMEOUT_MS,
 ): Promise<LiveFetchResult> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
+  let timedOut = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+      reject(new Error('deadline'));
+    }, timeoutMs);
+  });
+  const exchange = (async (): Promise<LiveFetchResult> => {
     const response = await fetchImpl(HN_ALGOLIA_URL, { signal: controller.signal });
     if (!response.ok) return { ok: false, message: 'HN Algolia returned HTTP ' + response.status };
     const body = await response.json();
@@ -35,8 +46,13 @@ export async function fetchHnHits(
       return { ok: false, message: 'HN Algolia response has no hits array' };
     }
     return { ok: true, records: hits };
+  })();
+  // The losing promise must not surface as an unhandled rejection.
+  exchange.catch(() => undefined);
+  try {
+    return await Promise.race([exchange, deadline]);
   } catch (error) {
-    if (controller.signal.aborted) {
+    if (timedOut || controller.signal.aborted) {
       return { ok: false, message: 'HN Algolia fetch timed out after ' + String(timeoutMs / 1000) + ' s' };
     }
     return { ok: false, message: 'HN Algolia fetch failed: ' + (error instanceof Error ? error.message : String(error)) };

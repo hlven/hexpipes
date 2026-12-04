@@ -1,13 +1,13 @@
 // The patchbay: pan/zoom world, node and conduit layers, drag-to-connect, cycle guard feedback.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent as ReactDragEvent, PointerEvent as ReactPointerEvent } from 'react';
-import { Maximize2, Minus, Plus, Redo2, Undo2, Volume2, VolumeX } from 'lucide-react';
+import { Maximize2, Minus, OctagonAlert, Plus, Redo2, Undo2, Volume2, VolumeX } from 'lucide-react';
 import { NODE_KINDS } from '@hexpipes/engine';
 import type { NodeKind } from '@hexpipes/engine';
 import { useStudio, useStudioStore } from '../state/store';
 import { useUi } from '../state/ui';
 import { KIND_META } from '../lib/nodeKinds';
-import { NODE_H, NODE_W, clampZoom, fitView, inputJack, outputJack, positionsOf, screenToWorld } from '../lib/geometry';
+import { MIN_ZOOM, NODE_H, NODE_W, clampZoom, fitView, inputJack, outputJack, positionsOf, screenToWorld } from '../lib/geometry';
 import type { Point, View } from '../lib/geometry';
 import { isEditableTarget, playPatchClick, usePrefersReducedMotion } from '../lib/browser';
 import { errorMarks, lineageOf } from './analysis';
@@ -18,7 +18,8 @@ import type { WirePreview } from './SvgConduitLayer';
 
 export const TRAY_DRAG_TYPE = 'application/x-hexpipes-kind';
 const SNAP_RADIUS = 44;
-const AUTO_FRAME_MIN_ZOOM = 0.5;
+const FIT_PADDING = 44;
+const AUTO_FRAME_MAX_ZOOM = 0.85;
 const EMPTY_SET = new Set<string>();
 
 type Gesture =
@@ -76,6 +77,8 @@ export function CanvasPatchbay() {
   const flashNodes = useMemo(() => (flash ? new Set(flash) : EMPTY_SET), [flash]);
 
   // ---- view control ----
+  // Always measure the live viewport element: it is the canvas grid cell, so
+  // the tray and the dock are already excluded and nothing frames behind them.
   const viewportSize = () => {
     const el = viewportRef.current;
     return { w: el?.clientWidth ?? 0, h: el?.clientHeight ?? 0 };
@@ -83,13 +86,18 @@ export function CanvasPatchbay() {
   const fit = useCallback(() => {
     const { w, h } = viewportSize();
     if (w === 0 || h === 0) return;
-    setView(fitView(graphRef.current, w, h, 56));
+    userMovedView.current = false;
+    setView(fitView(graphRef.current, w, h, FIT_PADDING));
   }, []);
-  /** Automatic framing on load and preset change: fit, but never below a readable zoom. */
+  /**
+   * Automatic framing on load, preset change, and viewport resize. The whole
+   * graph always fits, so the output module is never off-screen; the zoom is
+   * capped so small pipes do not balloon.
+   */
   const autoFrame = useCallback(() => {
     const { w, h } = viewportSize();
     if (w === 0 || h === 0) return;
-    setView(fitView(graphRef.current, w, h, 56, AUTO_FRAME_MIN_ZOOM));
+    setView(fitView(graphRef.current, w, h, FIT_PADDING, MIN_ZOOM, AUTO_FRAME_MAX_ZOOM));
   }, []);
   const zoomAround = useCallback((factor: number, sx?: number, sy?: number) => {
     const { w, h } = viewportSize();
@@ -528,6 +536,20 @@ function CanvasNotice() {
     return () => clearTimeout(timer);
   }, [notice, store]);
   if (!notice) return null;
+  if (notice.tone === 'error' && notice.message.startsWith('Cycle detected')) {
+    return (
+      <div className="cycle-alert" role="alert" key={notice.id}>
+        <OctagonAlert className="cycle-alert__icon" size={18} strokeWidth={2.2} aria-hidden="true" />
+        <div className="cycle-alert__body">
+          <span className="cycle-alert__title">Cycle guard rejected the connection</span>
+          <code className="cycle-alert__path">{notice.message}</code>
+        </div>
+        <button type="button" className="toast__close cycle-alert__close" onClick={() => store.dispatch({ type: 'dismissNotice', id: notice.id })} aria-label="Dismiss">
+          ×
+        </button>
+      </div>
+    );
+  }
   return (
     <div className={'toast toast--' + notice.tone} role={notice.tone === 'error' ? 'alert' : 'status'} key={notice.id}>
       <span className="toast__dot" aria-hidden="true" />

@@ -32,10 +32,11 @@ type Props = {
   onNudge(nodeId: string, dx: number, dy: number): void;
 };
 
+/** Concise timing for meters and badges: `38 µs`, `0.2 ms`, `2.7 ms`, `14 ms`. */
 export function formatMs(ms: number): string {
   if (ms <= 0) return '0 ms';
-  if (ms < 0.01) return (ms * 1000).toFixed(1) + ' µs';
-  if (ms < 10) return ms.toFixed(2) + ' ms';
+  if (ms < 0.05) return Math.max(1, Math.round(ms * 1000)) + ' µs';
+  if (ms < 10) return ms.toFixed(1) + ' ms';
   return ms.toFixed(0) + ' ms';
 }
 

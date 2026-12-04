@@ -93,6 +93,12 @@ describe('fetchHnHits', () => {
     expect(result).toEqual({ ok: false, message: 'HN Algolia fetch timed out after 0.02 s' });
   });
 
+  it('times out even when the transport ignores the abort signal and the body stalls', async () => {
+    const stalledBody = async () => ({ ok: true, status: 200, json: () => new Promise<unknown>(() => undefined) });
+    const result = await fetchHnHits(stalledBody, 20);
+    expect(result).toEqual({ ok: false, message: 'HN Algolia fetch timed out after 0.02 s' });
+  });
+
   it('reports network failures', async () => {
     const result = await fetchHnHits(async () => {
       throw new Error('getaddrinfo ENOTFOUND');

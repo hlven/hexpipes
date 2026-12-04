@@ -2,7 +2,7 @@
 import { compileStandaloneMcpServer } from '@hexpipes/engine';
 import type { CompileResult } from '@hexpipes/engine';
 import { fetchHnHits } from '../io/liveFetch';
-import { runCompiledOutput, verifyParity } from '../parity/runCompiled';
+import { runCompiled, verifyParity } from '../parity/runCompiled';
 import type { CompiledRunner } from '../parity/runCompiled';
 import { liveParams, targetSourceId } from './store';
 import type { StudioStore } from './store';
@@ -18,9 +18,9 @@ export function ensureArtifact(store: StudioStore): CompileResult {
 
 /**
  * Compiles the current graph, loads the compiled runner as a module, runs it
- * with the current params, and records whether its output matches executePipe.
+ * with the current params, and records whether its errors and output match executePipe.
  */
-export async function runParity(store: StudioStore, runner: CompiledRunner = runCompiledOutput): Promise<void> {
+export async function runParity(store: StudioStore, runner: CompiledRunner = runCompiled): Promise<void> {
   const compiled = ensureArtifact(store);
   const started = store.getState();
   if (!compiled.ok) {
@@ -38,7 +38,7 @@ export async function runParity(store: StudioStore, runner: CompiledRunner = run
   }
   store.dispatch({ type: 'setParity', parity: { status: 'running' } });
   try {
-    const report = await verifyParity(compiled.artifact, started.lastResult.output, liveParams(started.graph, started.params), runner);
+    const report = await verifyParity(compiled.artifact, started.lastResult, liveParams(started.graph, started.params), runner);
     // Drop the answer if the graph or params changed while the module loaded.
     if (store.getState().runRevision !== started.runRevision) return;
     store.dispatch({

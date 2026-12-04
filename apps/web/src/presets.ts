@@ -22,23 +22,75 @@ const SOURCES: { label: string; text: string; file: string }[] = [
 ];
 
 /**
- * The shared files space columns 260px apart, which leaves 40px between
- * 220px modules: too tight for a wire and its count pill. The Studio widens
- * the columns slightly. Positions never affect execution output.
+ * Studio display layouts. The shared files lay every pipe out in one long row,
+ * which only fits a 1440px screen at about 50% zoom. The Studio wraps each
+ * pipe into two rows instead: the first stages on top, the rest underneath,
+ * joined by one return conduit routed through the gap between the rows.
+ *
+ * Spacing rules: 60px between modules joined by a count wire, and a wider gap
+ * where a parameter wire lands, so its `name = value` pill sits clear of both
+ * modules. Positions never affect execution output.
  */
+const STUDIO_LAYOUTS: { [presetId: string]: { [nodeId: string]: { x: number; y: number } } } = {
+  'github-issue-triage': {
+    label: { x: 0, y: -60 },
+    'min-priority': { x: 0, y: 70 },
+    issues: { x: 0, y: 200 },
+    'open-labeled': { x: 370, y: 200 },
+    'latest-sync': { x: 650, y: 200 },
+    'triage-card': { x: 0, y: 414 },
+    rank: { x: 280, y: 414 },
+    'triage-report': { x: 560, y: 414 },
+  },
+  'cve-advisory-digest': {
+    'nvd-feed': { x: 0, y: 130 },
+    'vendor-feed': { x: 0, y: 260 },
+    'merge-feeds': { x: 280, y: 195 },
+    'one-per-cve': { x: 560, y: 195 },
+    'min-cvss': { x: 560, y: 40 },
+    actionable: { x: 900, y: 195 },
+    'digest-line': { x: 0, y: 460 },
+    'by-cvss': { x: 280, y: 460 },
+    digest: { x: 560, y: 460 },
+  },
+  'hn-signal-alchemist': {
+    'min-points': { x: 0, y: -60 },
+    'exclude-keyword': { x: 0, y: 70 },
+    'hn-stories': { x: 0, y: 200 },
+    'signal-gate': { x: 440, y: 200 },
+    engagement: { x: 720, y: 200 },
+    'top-signal': { x: 0, y: 414 },
+    'front-page': { x: 280, y: 414 },
+  },
+  'incident-log-autopsy': {
+    'min-status': { x: 0, y: 70 },
+    'request-logs': { x: 0, y: 200 },
+    'prod-failures': { x: 370, y: 200 },
+    'by-service': { x: 650, y: 200 },
+    'worst-first': { x: 0, y: 414 },
+    autopsy: { x: 280, y: 414 },
+  },
+};
+
+/** Fallback for a node the layout table does not know: widen the shared file's columns. */
 const COLUMN_SPREAD = 285 / 260;
 
-function spreadColumns(graph: PipeGraph): PipeGraph {
+function studioLayout(graph: PipeGraph): PipeGraph {
+  const layout = STUDIO_LAYOUTS[graph.id] ?? {};
   return {
     ...graph,
-    nodes: graph.nodes.map((n) => (n.position ? { ...n, position: { x: Math.round(n.position.x * COLUMN_SPREAD), y: n.position.y } } : n)),
+    nodes: graph.nodes.map((n) => {
+      const placed = layout[n.id];
+      if (placed) return { ...n, position: { ...placed } };
+      return n.position ? { ...n, position: { x: Math.round(n.position.x * COLUMN_SPREAD), y: n.position.y } } : n;
+    }),
   };
 }
 
 function load(entry: { label: string; text: string; file: string }): Preset {
   const parsed = deserializePipe(entry.text);
   if (!parsed.ok) throw new Error('Bundled preset ' + entry.file + ' failed to load: ' + parsed.error.message);
-  return { id: parsed.graph.id, label: entry.label, graph: spreadColumns(parsed.graph) };
+  return { id: parsed.graph.id, label: entry.label, graph: studioLayout(parsed.graph) };
 }
 
 /** The four presets in fixed order, GitHub Issue Triage first. */

@@ -109,6 +109,7 @@ function FilterEditor(props: { node: Extract<PipeNode, { kind: 'filter' }>; edit
               <input
                 className="field field--mono pred__field"
                 value={p.field}
+                title={p.field}
                 aria-label={'Predicate ' + (i + 1) + ' field'}
                 placeholder="field.path"
                 onChange={(e) => setPred(i, { ...p, field: e.target.value }, 'field')}
