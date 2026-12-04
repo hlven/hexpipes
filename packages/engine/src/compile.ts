@@ -168,6 +168,18 @@ function paramNodes(graph: PipeGraph): ParamNode[] {
     .sort((a, b) => compareStrings(a.config.name, b.config.name));
 }
 
+/**
+ * Turns JSON text into an equivalent JavaScript object literal. JSON and JS
+ * differ on one key: in a literal, `"__proto__": v` sets the prototype instead
+ * of defining an own property, so the key would vanish from the embedded data.
+ * A computed key (`["__proto__"]: v`) always defines an own property. The
+ * pattern only matches structural keys: a quote preceded by `{`, `,`, or
+ * whitespace is never an escaped quote inside a JSON string.
+ */
+export function jsonToJsLiteral(jsonText: string): string {
+  return jsonText.replace(/([{,]\s*)"__proto__"(\s*):/g, '$1["__proto__"]$2:');
+}
+
 function renderStandaloneServer(graph: PipeGraph, toolName: string, inputSchema: JsonSchemaObject): string {
   const fileName = graph.id + "-mcp.mjs";
   return [
@@ -176,10 +188,10 @@ function renderStandaloneServer(graph: PipeGraph, toolName: string, inputSchema:
     "// Zero dependencies. Run with: node " + fileName,
     "// stdout carries JSON-RPC only; diagnostics go to stderr.",
     GRAPH_BEGIN_MARKER,
-    "const GRAPH = " + serializePipe(graph) + ";",
+    "const GRAPH = " + jsonToJsLiteral(serializePipe(graph)) + ";",
     GRAPH_END_MARKER,
     "const TOOL_NAME = " + JSON.stringify(toolName) + ";",
-    "const INPUT_SCHEMA = " + JSON.stringify(inputSchema, null, 2) + ";",
+    "const INPUT_SCHEMA = " + jsonToJsLiteral(JSON.stringify(inputSchema, null, 2)) + ";",
     RUNNER_BEGIN_MARKER,
     RUNNER_SOURCE.replace(/\n$/, ""),
     RUNNER_END_MARKER,

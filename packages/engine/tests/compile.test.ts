@@ -93,7 +93,8 @@ describe("compileStandaloneMcpServer", () => {
 
   it("imports as a module without starting stdio and matches executePipe", async () => {
     const mod = await importSource<ServerModule>(server);
-    for (const params of [{}, { state: "closed" }, { limit: 1 }]) {
+    const paramSets: Array<Record<string, string | number | boolean>> = [{}, { state: "closed" }, { limit: 1 }];
+    for (const params of paramSets) {
       expect(mod.runPipe(mod.GRAPH, params).output).toEqual(executePipe(triageGraph(), params).output);
       expect(parityCheck(triageGraph(), params, mod.runPipe(mod.GRAPH, params).output).parity).toBe(true);
     }
@@ -197,6 +198,33 @@ describe("standalone server over stdio", () => {
     const text = ((replies[3]?.result as { content: { text: string }[] }).content[0] as { text: string }).text;
     expect(JSON.parse(text)).toEqual(executePipe(triageGraph(), { limit: 2 }).output);
   }, 20000);
+});
+
+describe("embedded data with a __proto__ key (PBT Property 11 regression)", () => {
+  // fast-check counterexample: an output node with metadata { source: { "__proto__": null } }.
+  // Embedding the JSON text as an object literal turned the key into a prototype
+  // assignment, so the compiled GRAPH lost it and parity broke.
+  it("keeps __proto__ as an own key in GRAPH and in the compiled output", async () => {
+    const meta: { [key: string]: Json } = {};
+    Object.defineProperty(meta, "__proto__", { value: null, enumerable: true, writable: true, configurable: true });
+    const record: { [key: string]: Json } = { id: 1 };
+    Object.defineProperty(record, "__proto__", { value: "x", enumerable: true, writable: true, configurable: true });
+    const graph = graphOf(
+      [
+        { id: "src", kind: "source", config: { records: [record] } },
+        { id: "out", kind: "output", config: { name: "o", shape: "summary", metadata: { source: meta } } },
+      ],
+      [edge("e1", "src", "out")],
+    );
+    const server = compile(graph).files.standaloneServer.contents;
+    expect(server).toContain('["__proto__"]: null');
+    expect(server).toContain('"description": "A pipe used in tests"');
+    const mod = await importSource<ServerModule>(server);
+    expect(compareOutputs(graph, mod.GRAPH).parity).toBe(true);
+    expect(compareOutputs(executePipe(graph).output, mod.runPipe(mod.GRAPH).output).parity).toBe(true);
+    const runnerOnly = await importSource<ServerModule>(extractRunnerModule(server));
+    expect(compareOutputs(executePipe(graph).output, runnerOnly.runPipe(runnerOnly.GRAPH).output).parity).toBe(true);
+  });
 });
 
 describe("compareOutputs", () => {
