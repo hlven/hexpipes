@@ -1,51 +1,48 @@
 # HEXPIPES
 
-**Yahoo! Pipes (2007–2015) resurrected as a browser-native visual dataflow studio and zero-dependency MCP server + Kiro Power compiler.**
+Yahoo! Pipes (2007-2015) brought back as a browser visual dataflow studio that compiles graphs into zero-dependency MCP servers and Kiro Powers.
 
-**[Launch Live Studio](https://hlven.github.io/hexpipes/)** · **[Repository](https://github.com/hlven/hexpipes)** · **[MIT License](./LICENSE)**
+[Live Studio](https://hlven.github.io/hexpipes/) | [Repository](https://github.com/hlven/hexpipes) | [MIT License](./LICENSE)
 
-Wire a deterministic JSON/feed pipeline in your browser, X-Ray every record flowing across every copper conduit, verify bit-for-bit browser-to-MCP parity in real time, and compile the graph in one click into a standalone Node ESM MCP server (`<pipe-id>-mcp.mjs`) + Kiro Power (`POWER.md`) that `kiro-cli` invokes live with zero `npm install`.
+Build a JSON or feed pipeline in the browser, inspect records at every wire, check browser-to-MCP output parity live, and export a single-file Node ESM MCP server (`<pipe-id>-mcp.mjs`) plus a Kiro Power (`POWER.md`). No `npm install` needed to run exported servers under `kiro-cli`.
 
-Built for **Kiroween 2026** — **Resurrection** category.
+Submission for Kiroween 2026 (Resurrection category).
 
----
+## Why this exists
 
-## Why HEXPIPES?
+Yahoo! Pipes shut down in 2015, and local-first visual data plumbing mostly disappeared with it. Meanwhile, AI agents keep getting handed raw GitHub issue dumps, CVE feeds, and service logs straight inside the prompt window, where token counts blow up and filtering or aggregation can silently drift.
 
-Yahoo! Pipes died in 2015, leaving developers without a lightweight, visual, local-first data-plumbing tool. In 2026, AI agents have the inverse problem: feeding raw JSON, issue trackers, CVE feeds, and error logs straight into LLM context burns thousands of tokens and invites silent hallucination on filtering, deduplication, and aggregation.
+HEXPIPES turns visual dataflow pipes into deterministic MCP tools:
 
-HEXPIPES bridges both worlds:
-- **Authentic Yahoo! Pipes (2007–2015) JSON Resurrection**: Drop any legacy Yahoo! Pipes JSON export (`PIPE.working` envelope or `{ modules, wires }` with `fetch`, `textinput`, `numberinput`, `filter` `permit`/`block` + `terminal` parameter wiring, `uniq`, `sort`, `truncate`, `rename`, `union`, `_OUTPUT`) directly into `Import JSON` — or click **Resurrect 2008 Yahoo! Pipe** — to translate it into a live HEXPIPES graph, inspect the migration report alongside the original 2008 JSON, and compile it straight into a 2026 MCP server + Kiro Power.
-- **Deterministic visual patchbay**: 9 pure, composable operators (`source`, `param`, `filter`, `transform`, `dedupe`, `sort`, `group`, `union`, `output`) with zero `eval` / `new Function`, color-coded role accent strips, and survival/drop telemetry bars.
-- **Live real-world data connectors**: Pull live open issues from any public GitHub repository (`owner/repo` via `api.github.com`, automatically filtering pull requests and normalizing severity/labels) or live Hacker News front-page stories (`hn.algolia.com`), with session caching and instant bundled fallback.
-- **Live X-Ray & Cycle Guard**: Click any module or conduit to inspect exact `IN → OUT` records, dropped counts, and microsecond latency. Dragging a cycle-forming wire immediately triggers Kahn/Tarjan cycle diagnostics with the exact closed loop path.
-- **In-browser Live MCP Console & Payload Meter**: Run the compiled server's actual JSON-RPC 2.0 protocol handler (`initialize → notifications/initialized → tools/list → tools/call`) directly inside the browser with editable tool arguments and exact UTF-8 payload / estimated token savings (`Raw source → MCP output`).
-- **Zero-dependency MCP compiler**: `Param` nodes automatically derive a strict JSON Schema `inputSchema` and emit a single-file Node ESM stdio MCP server (`<pipe-id>-mcp.mjs`) implementing JSON-RPC 2.0 over NDJSON using only Node built-ins (`node:readline`, `node:url`, `node:path`). Download one file and register it in `.kiro/settings/mcp.json` — zero `npm install`.
-- **Verified bit-for-bit parity**: Browser preview, `@hexpipes/mcp-server`, and exported `<pipe-id>-mcp.mjs` execute the exact same pure runner source (`RUNNER_SOURCE`), verified live in the Studio via browser ESM Blob module import and proven across thousands of generated graphs by 11 `fast-check` property-based tests.
-
----
+- **Yahoo! Pipes (2007-2015) JSON import**: Drop a legacy Yahoo! Pipes export (`PIPE.working` envelope or `{ modules, wires }` using `fetch`, `textinput`, `numberinput`, `filter` `permit`/`block` with `terminal` parameter wires, `uniq`, `sort`, `truncate`, `rename`, `union`, `_OUTPUT`) into `Import JSON`, or click **Resurrect 2008 Yahoo! Pipe** to load a bundled 2008 pipe. The studio shows a migration report next to the original 2008 JSON and compiles the result straight into an MCP server and Kiro Power.
+- **Deterministic visual patchbay**: 9 pure operators (`source`, `param`, `filter`, `transform`, `dedupe`, `sort`, `group`, `union`, `output`) and 12 structured predicates, with no `eval` or `new Function`. Each node displays input/output counts, dropped counts, and execution time.
+- **Live public feeds**: Pull live open issues from any public GitHub repo (`owner/repo` via `api.github.com`, PRs stripped automatically) or live Hacker News stories (`hn.algolia.com`), with per-session caching and bundled offline fallback.
+- **X-Ray inspector and Cycle Guard**: Click any node or wire to inspect the exact records passing through it. Trying to wire a cycle is blocked immediately by a Kahn/Tarjan validator that reports the exact closed loop.
+- **In-browser MCP console**: The **Test MCP** tab imports the compiled server's JSON-RPC 2.0 handler directly in the browser and runs the full 4-step handshake (`initialize`, `notifications/initialized`, `tools/list`, `tools/call`) with live argument edits and a raw-vs-output UTF-8 payload comparison.
+- **Zero-dependency MCP export**: `Param` nodes generate a strict JSON Schema `inputSchema` and compile into a standalone Node ESM stdio server (`<pipe-id>-mcp.mjs`) using only Node built-ins (`node:readline`, `node:url`, `node:path`). Drop the file into `.kiro/settings/mcp.json` and run it with plain `node`.
+- **Browser-to-MCP parity**: The studio, `@hexpipes/mcp-server`, and exported `<pipe-id>-mcp.mjs` all execute the same bundled pure runner source (`RUNNER_SOURCE`). The UI verifies parity live via an ESM Blob import, and 12 `fast-check` property-based tests check invariants across randomized graphs.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-  subgraph Engine["@hexpipes/engine (Single Isomorphic Pure TS Runtime)"]
+  subgraph Engine["@hexpipes/engine (Pure TS Runtime)"]
     V["Validator + Kahn/Tarjan Cycle Guard"]
     R["Pure Runner (9 Operators, 12 Predicates, Zero eval)"]
     C["Zero-Dep MCP + Kiro Power Compiler"]
     V --> R --> C
   end
 
-  subgraph Studio["apps/web (Obsidian Drafting Table Studio)"]
-    Canvas["Patchbay Canvas + Live Packet Pulses"]
-    XRay["X-Ray Inspector + Params Playground"]
-    Parity["In-Browser ESM Blob Parity Verifier"]
-    Export["Export .mjs / .hexpipe.json / .zip Bundle"]
+  subgraph Studio["apps/web (Visual Patchbay Studio)"]
+    Canvas["Patchbay Canvas + Wire Telemetry"]
+    XRay["X-Ray Inspector + Params + Test MCP"]
+    Parity["In-Browser ESM Blob Parity Check"]
+    Export["Export .mjs / .hexpipe.json / .zip"]
   end
 
   subgraph Kiro["Kiro CLI 3.8 Integration"]
     MCP["@hexpipes/mcp-server (Official MCP SDK)"]
-    Standalone["Exported <pipe-id>-mcp.mjs (Zero-Dep Node Stdio)"]
+    Standalone["Exported <pipe-id>-mcp.mjs (Node Stdio)"]
     Power["power/POWER.md + skills/pipe-compiler"]
   end
 
@@ -57,60 +54,58 @@ flowchart LR
   Standalone <-->|"JSON-RPC 2.0 NDJSON stdio"| KiroCLI
 ```
 
----
+## Included presets
 
-## Included Presets
+All four presets live as canonical `.hexpipe.json` files shared by the Studio and `@hexpipes/mcp-server`. Together they cover all 9 node kinds and all 12 predicate operators:
 
-All four presets ship as shared canonical `.hexpipe.json` files loaded identically by both the Studio and `@hexpipes/mcp-server`, covering all **9 node kinds** and all **12 structured predicate operators**:
-
-| Preset | Topology & Highlights | Runtime Params |
+| Preset | Pipeline | Runtime params |
 | --- | --- | --- |
-| **GitHub Issue Triage** | 36 issues → Filter → Dedupe → Transform → Sort → Summary Output | `label` (enum), `minPriority` (number) |
-| **CVE Advisory Digest** | 2 upstream feeds merged via **Union** → Dedupe → Filter → Transform → Sort | `minCvss` (number), `excludedVendor` (string) |
-| **HN Signal Alchemist** | 32 stories + optional **Live HN Algolia API** toggle → Filter → Engagement Math → Top-N Sort | `minPoints` (number), `excludeKeyword` (string) |
-| **Incident Log Autopsy** | 42 production logs → Filter → **Group** by service (all 7 aggregations) → Sort | `minStatus` (number) |
-
----
+| **GitHub Issue Triage** | 36 issues (or live GitHub repo) -> Filter -> Dedupe -> Transform -> Sort -> Output | `label` (enum), `minPriority` (number) |
+| **CVE Advisory Digest** | 2 feeds merged via Union -> Dedupe -> Filter -> Transform -> Sort | `minCvss` (number), `excludedVendor` (string) |
+| **HN Signal Alchemist** | 32 stories (or live HN Algolia API) -> Filter -> Engagement score -> Top-10 Sort | `minPoints` (number), `excludeKeyword` (string) |
+| **Incident Log Autopsy** | 42 production logs -> Filter -> Group by service (all 7 aggregations) -> Sort | `minStatus` (number) |
 
 ## Quickstart
 
-### Prerequisites
-- Node.js `>= 20` (exported standalone `.mjs` servers run on Node `>= 18` with zero dependencies)
-- Optional: `kiro-cli` for live MCP tool and Kiro Power execution
+### Requirements
+- Node.js `>= 20` (exported `.mjs` servers run on Node `>= 18` with no dependencies)
+- Optional: `kiro-cli` for live MCP tool calls and Kiro Power install
 
-### Install & Run Studio Locally
+### Run the Studio locally
 ```bash
 npm install
 npm run dev
 ```
 Open `http://localhost:5173`.
 
-### Run Full Verification Suite (Build + Strict Typecheck + 381 Tests incl. 12 PBT Properties & E2E Stdio Parity)
+### Run the full verification suite
+Builds all 3 packages, runs strict TypeScript checks (including tests), and executes all 382 tests (12 `fast-check` PBT properties plus real Node stdio E2E parity):
 ```bash
 npm run verify
 ```
-Run only the `fast-check` Property-Based Testing suite (12 formal properties, P1–P12):
+
+Run only the property-based tests (P1-P12):
 ```bash
 npm run test:pbt
-# Increase iterations or replay a seed:
+# Run more iterations or replay a seed:
 FC_NUM_RUNS=500 npm run test:pbt
 ```
 
-### Use Live with `kiro-cli`
-Build the workspace MCP server (already wired in `.kiro/settings/mcp.json`):
+### Use with `kiro-cli`
+Build the workspace MCP server (already configured in `.kiro/settings/mcp.json`):
 ```bash
 npm run build:engine && npm run build:mcp
 kiro-cli mcp status --name hexpipes
 kiro-cli chat --v3 --require-mcp-startup "Call list_pipes and run_pipe for github-issue-triage with default params"
 ```
 
-### Install the HEXPIPES Kiro Power
+### Install the Kiro Power
 ```bash
 kiro-cli powers install ./power
 ```
 
-### Run an Exported Standalone MCP Server (Zero `npm install`)
-Download `<pipe-id>-mcp.mjs` from the Studio's **Export MCP** tab and register it in `.kiro/settings/mcp.json`:
+### Run an exported standalone MCP server
+Download `<pipe-id>-mcp.mjs` from the Studio's **Export** tab and add it to `.kiro/settings/mcp.json`:
 ```json
 {
   "mcpServers": {
@@ -122,36 +117,30 @@ Download `<pipe-id>-mcp.mjs` from the Studio's **Export MCP** tab and register i
 }
 ```
 
----
+## Kiro setup (`.kiro/` directory)
 
-## How Kiro Powered Development (`.kiro/` Directory)
+All Kiro configuration and spec files stay tracked at the repository root:
 
-The root `.kiro/` directory is tracked intentionally and contains every Kiro artifact used to build and verify HEXPIPES:
-
-| Path | Purpose |
+| Path | Contents |
 | --- | --- |
-| `.kiro/specs/hexpipes-core/` | Native Kiro V3 Spec Mode artifacts (`.config.kiro`, EARS `requirements.md`, `design.md` with 11 formal correctness properties P1–P11, `tasks.md` with 39-wave task dependency graph) |
-| `.kiro/steering/` | 4 layered steering documents (`product.md` & `architecture.md` loaded `always`; `testing-pbt.md` & `design-system.md` scoped via `fileMatchPattern`) |
-| `.kiro/agents/` | 4 validated custom Kiro agents (`hexpipes-architect`, `hexpipes-pbt-auditor`, `hexpipes-mcp-smith`, `hexpipes-ui-craftsman`) — all passing `kiro-cli agent validate` |
-| `.kiro/hooks/` | 3 `v1` lifecycle hooks (`PostFileSave` engine PBT guard, `PostFileSave` MCP parity guard, `Stop` workspace typecheck gate) |
-| `.kiro/settings/mcp.json` | Live workspace MCP server configuration wiring `@hexpipes/mcp-server` into `kiro-cli` |
-| `power/` | Installable Kiro Power bundle (`POWER.md`, `mcp.json`, `skills/pipe-compiler/SKILL.md`) |
+| `.kiro/specs/hexpipes-core/` | Kiro V3 Spec Mode files (`.config.kiro`, EARS `requirements.md`, `design.md` with formal properties P1-P11, `tasks.md` with 39-wave task graph) |
+| `.kiro/steering/` | 4 steering docs (`product.md` and `architecture.md` with `inclusion: always`; `testing-pbt.md` and `design-system.md` scoped with `fileMatchPattern`) |
+| `.kiro/agents/` | 4 custom agents (`hexpipes-architect`, `hexpipes-pbt-auditor`, `hexpipes-mcp-smith`, `hexpipes-ui-craftsman`), all passing `kiro-cli agent validate` |
+| `.kiro/hooks/` | 3 `v1` hooks (`PostFileSave` engine PBT run, `PostFileSave` MCP parity check, `Stop` workspace typecheck) |
+| `.kiro/settings/mcp.json` | Workspace MCP registration for `@hexpipes/mcp-server` |
+| `power/` | Local Kiro Power (`POWER.md`, `mcp.json`, `skills/pipe-compiler/SKILL.md`) |
 
-### Highlight: Real Bug Caught by Property-Based Testing
-During Property 11 (`Browser-to-MCP output parity`), `fast-check` shrunk a failing counterexample where a graph containing a `"__proto__": null` key inside metadata silently lost that property when embedded as a JavaScript object literal (`const GRAPH = {...}`) in the exported `.mjs` server — because `"__proto__":` sets the prototype in JS object literals whereas `JSON.parse` creates an own property. Fixing `compile.ts` with `jsonToJsLiteral()` (rewriting structural `"__proto__":` keys to computed `["__proto__"]:`) restored exact parity across 2,000+ randomized iterations per property.
+### Bug caught by Property-Based Testing
+During Property 11 (browser-to-MCP output parity), `fast-check` shrunk a failing counterexample where output metadata held `{ "__proto__": null }`. The compiler had interpolated serialized JSON directly into a JS object literal (`const GRAPH = {...}`). In JSON, `"__proto__": null` is an ordinary own property; in a JS object literal, it sets the prototype and drops the key. Rewriting structural `"__proto__":` keys to computed `["__proto__"]:` in `packages/engine/src/compile.ts` (`jsonToJsLiteral`) fixed the divergence across 2,000+ randomized runs per property.
 
----
+## Test summary
 
-## Test Summary
-
-| Package | Test Files | Tests | Highlights |
+| Package | Suites | Tests | Coverage |
 | --- | --- | --- | --- |
-| `@hexpipes/engine` | 9 | 128 | 12 `fast-check` PBT properties (P1–P12 incl. Yahoo! Pipes De Morgan `block`/`permit` complementarity), authentic Yahoo! Pipes JSON importer, browser-safe MCP protocol extraction, cycle oracle, `__proto__` regression, zero-`eval` safety scan |
-| `@hexpipes/mcp-server` | 4 | 167 | Official MCP SDK client integration, path-traversal & symlink/error-sanitization guards, real Node stdio E2E parity across all 4 exported `.mjs` servers |
-| `@hexpipes/web` | 5 | 86 | Store reducer & Cycle Guard, Yahoo! Pipes auto-import & 2008 resurrection card, live GitHub Issues & HN Algolia timeout/cache/abort tests, Live MCP Console 4-step handshake & UTF-8 savings math, 1440px framing invariants, 20-node/1,000-record perf smoke test (~23 ms) |
-| **Total** | **18** | **381** | **`npm run verify` exits 0** |
-
----
+| `@hexpipes/engine` | 9 | 128 | 12 `fast-check` PBT properties (P1-P12, including Yahoo! Pipes `block`/`permit` De Morgan complementarity), Yahoo! Pipes JSON importer, MCP session extractor, cycle oracle, `__proto__` regression, zero-`eval` check |
+| `@hexpipes/mcp-server` | 4 | 167 | Official MCP SDK integration, path-traversal and symlink guards, real Node stdio E2E parity across all 4 exported `.mjs` servers |
+| `@hexpipes/web` | 5 | 87 | Store reducer and Cycle Guard, Yahoo! Pipes auto-import and resurrection card, live GitHub/HN timeout/cache/abort tests, Live MCP Console handshake and UTF-8 savings, portaled combobox regression, 20-node/1,000-record perf test |
+| **Total** | **18** | **382** | **`npm run verify` exits 0** |
 
 ## License
 
