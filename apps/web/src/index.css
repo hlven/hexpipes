@@ -326,10 +326,8 @@ select.field::-ms-expand {
   right: 7px;
 }
 .select-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  min-width: 100%;
+  position: fixed;
+  box-sizing: border-box;
   max-height: 224px;
   overflow-y: auto;
   margin: 0;
@@ -339,7 +337,7 @@ select.field::-ms-expand {
   border: 1px solid #353a46;
   background: #181a1f;
   box-shadow: 0 14px 32px -8px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  z-index: 60;
+  z-index: 200;
 }
 .select-menu__item {
   display: flex;
@@ -592,7 +590,7 @@ kbd {
   align-items: center;
   flex: 0 1 auto;
   gap: 8px;
-  padding-left: 14px;
+  padding: 4px 0 4px 14px;
   border-left: 1px solid var(--line-soft);
   min-width: 0;
   overflow: hidden;
@@ -632,6 +630,7 @@ kbd {
 .quick-param__name {
   color: var(--ink-secondary);
   font: 500 11px/1 var(--font-mono);
+  cursor: pointer;
 }
 .quick-param .switch {
   height: 24px;

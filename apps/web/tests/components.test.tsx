@@ -138,7 +138,7 @@ describe('Params & Run', () => {
     const label = within(pane).getByLabelText('label');
     expect(label).toHaveAttribute('role', 'combobox');
     fireEvent.click(label);
-    fireEvent.click(within(pane).getByRole('option', { name: 'security' }));
+    fireEvent.click(screen.getByRole('option', { name: 'security' }));
     expect(store.getState().params).toEqual({ label: 'security' });
     const minPriority = within(pane).getByLabelText('minPriority');
     expect(minPriority.tagName).toBe('INPUT');
@@ -206,6 +206,21 @@ describe('form controls', () => {
     expect(screen.getByRole('listbox', { name: 'Operator' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('option', { name: 'equals' }));
     expect(select).toHaveAttribute('data-value', 'a');
+  });
+
+  it('portals the top-strip quick param select menu to document.body and picks options cleanly', () => {
+    const { store, container } = renderStudio();
+    const banner = container.querySelector('header.strip') as HTMLElement;
+    const stripSelect = within(banner).getByRole('combobox', { name: 'label' });
+    expect(stripSelect).toHaveTextContent('bug');
+    fireEvent.click(stripSelect);
+    const listbox = screen.getByRole('listbox', { name: 'label' });
+    expect(listbox.parentElement).toBe(document.body);
+    expect(banner.contains(listbox)).toBe(false);
+    fireEvent.click(within(listbox).getByRole('option', { name: 'security' }));
+    expect(store.getState().params).toEqual({ label: 'security' });
+    expect(screen.queryByRole('listbox', { name: 'label' })).toBeNull();
+    expect(stripSelect).toHaveTextContent('security');
   });
 
   it('renders filter predicates as two-line cards with full field and value inputs', () => {
