@@ -100,6 +100,9 @@ function firstDifference(a: unknown, b: unknown, path: string): string | null {
     for (const key of Object.keys(a)) if (a[key] !== undefined) keys.add(key);
     for (const key of Object.keys(b)) if (b[key] !== undefined) keys.add(key);
     for (const key of [...keys].sort(compareStrings)) {
+      const hasA = Object.prototype.hasOwnProperty.call(a, key) && a[key] !== undefined;
+      const hasB = Object.prototype.hasOwnProperty.call(b, key) && b[key] !== undefined;
+      if (hasA !== hasB) return path + "/" + escapePointer(key);
       const diff = firstDifference(a[key], b[key], path + "/" + escapePointer(key));
       if (diff !== null) return diff;
     }

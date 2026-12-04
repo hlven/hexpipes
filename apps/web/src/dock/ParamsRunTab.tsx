@@ -19,10 +19,7 @@ export function ParamsRunTab() {
   const values = effectiveParams(graph, params);
   const toolName = toolNameFor(graph.id);
   const request = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: toolName, arguments: values } };
-  const argText = Object.entries(values)
-    .map(([k, v]) => k + '=' + JSON.stringify(v).replace(/"/g, "'"))
-    .join(', ');
-  const kiro = 'kiro-cli chat "Call the ' + toolName + ' tool' + (argText ? ' with ' + argText : '') + ' and summarize the result"';
+  const kiro = "kiro-cli chat 'Call the " + toolName + " tool and summarize the result'";
   const paramErrors = result.errors.filter((e) => e.code === 'PARAM_TYPE_MISMATCH' || e.code === 'PARAM_ENUM_MISMATCH');
   const otherErrors = result.errors.filter((e) => !paramErrors.includes(e));
   const out = splitOutput(result.output);

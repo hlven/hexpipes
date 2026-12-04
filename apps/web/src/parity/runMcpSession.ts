@@ -48,6 +48,8 @@ export type McpStep = {
 export type McpSessionReport = {
   toolName: string;
   steps: McpStep[];
+  /** True only when every JSON-RPC step succeeded with matching envelope, id, and parity. */
+  allPassed: boolean;
   /** Parsed tool output, or null when the tool reported an error. */
   output: Json | null;
   isError: boolean;
@@ -105,14 +107,16 @@ export async function runMcpSession(
     params: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {}, clientInfo: { ...MCP_CLIENT_INFO } },
   };
   const init = send(initRequest);
-  const initResult = asObject(asObject(init.response)?.result);
+  const initEnv = asObject(init.response);
+  const initValidEnv = initEnv?.jsonrpc === '2.0' && initEnv?.id === 1 && !('error' in initEnv);
+  const initResult = initValidEnv ? asObject(initEnv?.result) : null;
   const agreed = initResult?.protocolVersion;
   steps.push({
     method: 'initialize',
     request: initRequest,
     ...init,
     ok: !!initResult && agreed === MCP_PROTOCOL_VERSION,
-    check: initResult ? 'Protocol ' + String(agreed) + ' agreed' : 'No initialize result',
+    check: initResult ? 'Protocol ' + String(agreed) + ' agreed' : 'Invalid initialize response',
   });
 
   const notifyRequest: Json = { jsonrpc: '2.0', method: 'notifications/initialized' };
@@ -127,48 +131,66 @@ export async function runMcpSession(
 
   const listRequest: Json = { jsonrpc: '2.0', id: 2, method: 'tools/list' };
   const list = send(listRequest);
-  const tools = asObject(asObject(list.response)?.result)?.tools;
+  const listEnv = asObject(list.response);
+  const listValidEnv = listEnv?.jsonrpc === '2.0' && listEnv?.id === 2 && !('error' in listEnv);
+  const tools = listValidEnv ? asObject(listEnv?.result)?.tools : undefined;
   const tool = Array.isArray(tools) ? asObject(tools[0]) : null;
   steps.push({
     method: 'tools/list',
     request: listRequest,
     ...list,
-    ok: tool?.name === mod.TOOL_NAME && !!asObject(tool?.inputSchema),
-    check: tool ? 'Tool ' + String(tool.name) + ' with inputSchema' : 'No tool listed',
+    ok: !!listValidEnv && tool?.name === mod.TOOL_NAME && !!asObject(tool?.inputSchema),
+    check: tool ? 'Tool ' + String(tool.name) + ' with inputSchema' : 'Invalid tools/list response',
   });
 
   const callRequest: Json = { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: mod.TOOL_NAME, arguments: { ...args } } };
   const call = send(callRequest);
-  const callResult = asObject(asObject(call.response)?.result);
+  const callEnv = asObject(call.response);
+  const callValidEnv = callEnv?.jsonrpc === '2.0' && callEnv?.id === 3 && !('error' in callEnv);
+  const callResult = callValidEnv ? asObject(callEnv?.result) : null;
   const isError = callResult?.isError === true || !callResult;
   const content = Array.isArray(callResult?.content) ? asObject(callResult.content[0]) : null;
   const text = typeof content?.text === 'string' ? content.text : '';
   let output: Json | null = null;
+  let parseFailed = false;
   if (!isError) {
     try {
       output = JSON.parse(text) as Json;
     } catch {
+      parseFailed = true;
       output = null;
     }
   }
 
   const expected = executePipe(graph, args);
   const expectedError = expected.errors.length > 0;
-  const parity: ParityReport =
-    isError !== expectedError
-      ? { parity: false, firstDifferingPath: '/isError' }
-      : isError
-        ? compareOutputs(null, null)
-        : compareOutputs(expected.output, output);
+  const parity: ParityReport = !callValidEnv
+    ? { parity: false, firstDifferingPath: '/jsonrpc' }
+    : parseFailed
+      ? { parity: false, firstDifferingPath: '/content/0/text' }
+      : isError !== expectedError
+        ? { parity: false, firstDifferingPath: '/isError' }
+        : isError
+          ? compareOutputs(null, null)
+          : compareOutputs(expected.output, output);
   steps.push({
     method: 'tools/call',
     request: callRequest,
     ...call,
-    ok: !isError && parity.parity,
-    check: isError ? 'Tool returned isError: ' + text : parity.parity ? 'Output matches executePipe' : 'Output differs at ' + parity.firstDifferingPath,
+    ok: callValidEnv && !isError && !parseFailed && parity.parity,
+    check: !callValidEnv
+      ? 'Invalid JSON-RPC response envelope'
+      : parseFailed
+        ? 'Tool response text is not valid JSON'
+        : isError
+          ? 'Tool returned isError: ' + text
+          : parity.parity
+            ? 'Output matches executePipe'
+            : 'Output differs at ' + parity.firstDifferingPath,
   });
 
-  return { toolName: mod.TOOL_NAME, steps, output, isError, parity, arguments: { ...args } };
+  const allPassed = steps.every((s) => s.ok);
+  return { toolName: mod.TOOL_NAME, steps, allPassed, output, isError, parity, arguments: { ...args } };
 }
 
 export type ContextSavings = {

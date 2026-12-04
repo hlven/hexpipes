@@ -20,11 +20,10 @@ function formatCount(n: number): string {
   return n.toLocaleString('en-US');
 }
 
-function SavingsCard() {
+function SavingsCard(props: { report: McpSessionReport | null; stale: boolean }) {
   const graph = useStudio((s) => s.graph);
-  const output = useStudio((s) => s.lastResult.output);
-  const ran = useStudio((s) => s.lastResult.order.length > 0);
-  const savings = computeContextSavings(graph, ran ? output : null);
+  const hasVerifiedOutput = !!props.report && !props.stale && props.report.allPassed && !props.report.isError;
+  const savings = computeContextSavings(graph, hasVerifiedOutput ? props.report!.output : null);
   return (
     <section className="savings" aria-label="Payload and context reduction">
       <h3 className="dock-h">Payload reaching the model</h3>
@@ -37,16 +36,18 @@ function SavingsCard() {
         <ChevronRight size={16} className="savings__arrow" aria-hidden="true" />
         <div className="savings__side">
           <span className="savings__label">MCP output</span>
-          <span className="savings__value">{ran ? formatBytes(savings.outputBytes) : '—'}</span>
-          <span className="savings__tokens">{ran ? '~' + formatCount(savings.estOutputTokens) + ' est. tokens' : 'pipe did not run'}</span>
+          <span className="savings__value">{hasVerifiedOutput ? formatBytes(savings.outputBytes) : '—'}</span>
+          <span className="savings__tokens">
+            {hasVerifiedOutput ? '~' + formatCount(savings.estOutputTokens) + ' est. tokens' : props.stale ? 'pipe changed, run again' : 'awaiting handshake'}
+          </span>
         </div>
-        {ran && savings.sourceBytes > 0 ? (
+        {hasVerifiedOutput && savings.sourceBytes > 0 ? (
           <span className={'badge savings__badge' + (savings.reductionPct > 0 ? ' badge--ok' : '')} data-testid="savings-badge">
             {savings.reductionPct > 0 ? '−' + savings.reductionPct + '% payload' : '+' + Math.abs(savings.reductionPct) + '% payload'}
           </span>
         ) : null}
       </div>
-      <p className="savings__caption">UTF-8 payload bytes. Token counts are estimates at about 4 characters per token.</p>
+      <p className="savings__caption">UTF-8 payload bytes from the verified tools/call reply. Token counts estimate ~4 bytes per token.</p>
     </section>
   );
 }
@@ -140,7 +141,7 @@ export function TestMcpTab(props: { loader?: McpModuleLoader }) {
         </div>
       </header>
 
-      <SavingsCard />
+      <SavingsCard report={report} stale={stale} />
 
       <section className="mcp-run" aria-label="Tool arguments">
         {paramNodes.length ? (
@@ -182,7 +183,7 @@ export function TestMcpTab(props: { loader?: McpModuleLoader }) {
                   <span className="badge__dot" aria-hidden="true" />
                   Pipe changed, run again
                 </span>
-              ) : report.parity.parity && !report.isError ? (
+              ) : report.allPassed && report.parity.parity && !report.isError ? (
                 <span className="badge badge--ok" title={'Output hash ' + report.parity.outputHash}>
                   <span className="badge__dot" aria-hidden="true" />
                   Parity verified
@@ -190,7 +191,7 @@ export function TestMcpTab(props: { loader?: McpModuleLoader }) {
               ) : (
                 <span className="badge badge--err">
                   <span className="badge__dot" aria-hidden="true" />
-                  {report.isError ? 'Tool returned an error' : 'Parity failed'}
+                  {report.isError ? 'Tool returned an error' : !report.allPassed ? 'Protocol check failed' : 'Parity failed'}
                 </span>
               )
             ) : null}

@@ -175,6 +175,8 @@ export async function fetchGitHubIssues(repoSlug: string, options: GitHubFetchOp
   if (!GITHUB_REPO_PATTERN.test(repo)) {
     return { ok: false, message: 'Enter a repository as owner/repo, for example vitejs/vite' };
   }
+  const outer = options.signal;
+  if (outer?.aborted) return { ok: false, message: 'Fetch cancelled', aborted: true };
   const key = repo.toLowerCase();
   const hit = options.refresh ? undefined : githubCache.get(key);
   if (hit) return { ok: true, records: hit.records, repo, cached: true, fetchedAt: hit.fetchedAt };
@@ -182,10 +184,15 @@ export async function fetchGitHubIssues(repoSlug: string, options: GitHubFetchOp
   const fetchImpl: GitHubFetchLike = options.fetchImpl ?? ((input, init) => fetch(input, init));
   const timeoutMs = options.timeoutMs ?? LIVE_FETCH_TIMEOUT_MS;
   const controller = new AbortController();
-  const outer = options.signal;
-  const onOuterAbort = () => controller.abort();
+  let rejectAbort: ((reason: Error) => void) | null = null;
+  const abortedRace = new Promise<never>((_, reject) => {
+    rejectAbort = reject;
+  });
+  const onOuterAbort = () => {
+    controller.abort();
+    rejectAbort?.(new Error('aborted'));
+  };
   if (outer) {
-    if (outer.aborted) return { ok: false, message: 'Fetch cancelled', aborted: true };
     outer.addEventListener('abort', onOuterAbort, { once: true });
   }
   let timedOut = false;
@@ -215,8 +222,10 @@ export async function fetchGitHubIssues(repoSlug: string, options: GitHubFetchOp
     return { ok: true, records: issues.map((item) => normalizeGitHubIssue(item, repo)), repo, cached: false, fetchedAt: (options.now ?? Date.now)() };
   })();
   exchange.catch(() => undefined);
+  abortedRace.catch(() => undefined);
   try {
-    const result = await Promise.race([exchange, deadline]);
+    const result = await Promise.race([exchange, deadline, abortedRace]);
+    if (outer?.aborted) return { ok: false, message: 'Fetch cancelled', aborted: true };
     if (result.ok) githubCache.set(key, { records: result.records, fetchedAt: result.fetchedAt });
     return result;
   } catch (error) {

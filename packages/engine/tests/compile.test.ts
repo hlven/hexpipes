@@ -379,5 +379,8 @@ describe("compareOutputs", () => {
     expect(compareOutputs(a, { summary: { n: 1 }, records: [{ x: 1 }] })).toEqual({ parity: false, firstDifferingPath: "/records/1" });
     expect(compareOutputs([1], { a: 1 })).toEqual({ parity: false, firstDifferingPath: "" });
     expect(compareOutputs({ "a/b": 1 }, { "a/b": 2 })).toEqual({ parity: false, firstDifferingPath: "/a~1b" });
+    const withOwnProto = JSON.parse('{"__proto__":{}}') as Json;
+    expect(compareOutputs(withOwnProto, {})).toEqual({ parity: false, firstDifferingPath: "/__proto__" });
+    expect(compareOutputs({}, withOwnProto)).toEqual({ parity: false, firstDifferingPath: "/__proto__" });
   });
 });

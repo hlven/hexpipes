@@ -1,7 +1,7 @@
 // Accessible Obsidian dropdown reading standard <option> children so callers keep
 // familiar JSX while every browser renders a single Lucide chevron and dark menu.
 import { Children, isValidElement, useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { ChangeEvent, KeyboardEvent, ReactNode, SelectHTMLAttributes } from 'react';
+import type { ChangeEvent, FocusEvent, KeyboardEvent, ReactNode, SelectHTMLAttributes } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 
 type OptionItem = {
@@ -21,9 +21,10 @@ function collectOptions(children: ReactNode): OptionItem[] {
   Children.forEach(children, (child) => {
     if (!isValidElement<{ value?: string | number; disabled?: boolean; children?: ReactNode }>(child)) return;
     if (child.type === 'option') {
-      const label = typeof child.props.children === 'string' || typeof child.props.children === 'number'
-        ? String(child.props.children)
-        : Children.toArray(child.props.children).map(String).join('');
+      const label =
+        typeof child.props.children === 'string' || typeof child.props.children === 'number'
+          ? String(child.props.children)
+          : Children.toArray(child.props.children).map(String).join('');
       const value = child.props.value !== undefined ? String(child.props.value) : label;
       items.push({ value, label, disabled: Boolean(child.props.disabled) });
     } else if (child.props.children) {
@@ -60,6 +61,7 @@ export function SelectField(props: Props) {
   const [activeIndex, setActiveIndex] = useState(0);
   const wrapRef = useRef<HTMLDivElement>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const listId = useId();
 
   const selectedIndex = Math.max(
@@ -67,25 +69,26 @@ export function SelectField(props: Props) {
     options.findIndex((o) => o.value === current),
   );
   const selected = options[selectedIndex] ?? options[0];
+  const activeOptionId = open && options[activeIndex] ? listId + '-opt-' + activeIndex : undefined;
 
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (e: PointerEvent) => {
       if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpen(false);
-        btnRef.current?.focus();
-      }
-    };
     document.addEventListener('pointerdown', onPointerDown, true);
-    document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('pointerdown', onPointerDown, true);
-      document.removeEventListener('keydown', onKey);
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !listRef.current) return;
+    const el = listRef.current.children[activeIndex] as HTMLElement | undefined;
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ block: 'nearest' });
+    }
+  }, [open, activeIndex]);
 
   const choose = (nextValue: string) => {
     if (!isControlled) setInternal(nextValue);
@@ -106,8 +109,24 @@ export function SelectField(props: Props) {
     setOpen(true);
   };
 
+  const onWrapBlur = (e: FocusEvent<HTMLDivElement>) => {
+    if (open && !wrapRef.current?.contains(e.relatedTarget as Node | null)) {
+      setOpen(false);
+    }
+  };
+
   const onButtonKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (disabled || options.length === 0) return;
+    if (e.key === 'Escape' && open) {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+      return;
+    }
+    if (e.key === 'Tab' && open) {
+      setOpen(false);
+      return;
+    }
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (!open) {
@@ -139,7 +158,7 @@ export function SelectField(props: Props) {
     (wrapClassName ? ' ' + wrapClassName : '');
 
   return (
-    <div ref={wrapRef} className={wrap}>
+    <div ref={wrapRef} className={wrap} onBlur={onWrapBlur}>
       <button
         ref={btnRef}
         id={id}
@@ -148,6 +167,7 @@ export function SelectField(props: Props) {
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listId : undefined}
+        aria-activedescendant={activeOptionId}
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
         aria-invalid={ariaInvalid}
@@ -162,18 +182,20 @@ export function SelectField(props: Props) {
         <ChevronDown size={14} className="select-wrap__chevron" aria-hidden="true" />
       </button>
       {open ? (
-        <ul id={listId} role="listbox" aria-label={ariaLabel} className="select-menu">
+        <ul ref={listRef} id={listId} role="listbox" aria-label={ariaLabel} className="select-menu">
           {options.map((opt, idx) => {
             const isSelected = opt.value === current;
             const isActive = idx === activeIndex;
             return (
               <li
                 key={opt.value}
+                id={listId + '-opt-' + idx}
                 role="option"
                 aria-selected={isSelected}
                 aria-disabled={opt.disabled || undefined}
                 className={'select-menu__item' + (isSelected ? ' is-selected' : '') + (isActive ? ' is-active' : '')}
                 onMouseEnter={() => setActiveIndex(idx)}
+                onMouseDown={(e) => e.preventDefault()}
                 onClick={() => {
                   if (!opt.disabled) choose(opt.value);
                 }}
