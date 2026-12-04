@@ -83,7 +83,7 @@ npm run dev
 ```
 Open `http://localhost:5173`.
 
-### Run Full Verification Suite (Build + Strict Typecheck + 382 Tests incl. 12 PBT Properties & E2E Stdio Parity)
+### Run Full Verification Suite (Build + Strict Typecheck + 381 Tests incl. 12 PBT Properties & E2E Stdio Parity)
 ```bash
 npm run verify
 ```
@@ -146,8 +146,8 @@ During Property 11 (`Browser-to-MCP output parity`), `fast-check` shrunk a faili
 | --- | --- | --- | --- |
 | `@hexpipes/engine` | 9 | 128 | 12 `fast-check` PBT properties (P1–P12 incl. Yahoo! Pipes De Morgan `block`/`permit` complementarity), authentic Yahoo! Pipes JSON importer, browser-safe MCP protocol extraction, cycle oracle, `__proto__` regression, zero-`eval` safety scan |
 | `@hexpipes/mcp-server` | 4 | 167 | Official MCP SDK client integration, path-traversal & symlink/error-sanitization guards, real Node stdio E2E parity across all 4 exported `.mjs` servers |
-| `@hexpipes/web` | 5 | 87 | Store reducer & Cycle Guard, Yahoo! Pipes auto-import & 2008 resurrection card, live GitHub Issues & HN Algolia timeout/cache/abort tests, Live MCP Console 4-step handshake & UTF-8 savings math, 1440px framing invariants, 20-node/1,000-record perf smoke test (~23 ms) |
-| **Total** | **18** | **382** | **`npm run verify` exits 0** |
+| `@hexpipes/web` | 5 | 86 | Store reducer & Cycle Guard, Yahoo! Pipes auto-import & 2008 resurrection card, live GitHub Issues & HN Algolia timeout/cache/abort tests, Live MCP Console 4-step handshake & UTF-8 savings math, 1440px framing invariants, 20-node/1,000-record perf smoke test (~23 ms) |
+| **Total** | **18** | **381** | **`npm run verify` exits 0** |
 
 ---
 

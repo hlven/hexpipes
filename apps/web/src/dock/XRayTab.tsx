@@ -312,7 +312,7 @@ function ResurrectionCard(props: { resurrection: Resurrection; graph: PipeGraph 
       )}
       <details className="resurrection__legacy">
         <summary>Original Yahoo! Pipes JSON (PIPE.working)</summary>
-        <CodeBlock source={legacyJson} lang="json" title="PIPE.working" maxHeight={280} copyLabel="Copy legacy JSON" />
+        <CodeBlock source={legacyJson} lang="json" title="PIPE.working" maxHeight={280} copyLabel="Copy JSON" />
       </details>
       <button type="button" className="btn btn--ghost btn--sm btn--mcp resurrection__test" onClick={ui.requestMcpRun}>
         <PlugZap size={13} aria-hidden="true" />

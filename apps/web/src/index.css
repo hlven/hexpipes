@@ -2755,9 +2755,9 @@ kbd {
 }
 .resurrection__head {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
   min-width: 0;
 }
 .resurrection__file {
