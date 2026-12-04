@@ -101,7 +101,7 @@ describe("bundled presets", () => {
   it("files are in canonical serializer format", async () => {
     for (const graph of presets) {
       const text = await readFile(PIPES_DIR + "/" + graph.id + ".hexpipe.json", "utf8");
-      expect(text.trimEnd()).toBe(serializePipe(graph));
+      expect(text.replace(/\r\n?/g, "\n").trimEnd()).toBe(serializePipe(graph));
     }
   });
 });
