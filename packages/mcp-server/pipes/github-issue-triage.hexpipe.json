@@ -1,0 +1,980 @@
+{
+  "version": 1,
+  "id": "github-issue-triage",
+  "name": "GitHub Issue Triage",
+  "description": "Ranks open, non-duplicate GitHub issues carrying a label at or above a priority threshold, keeping only the latest synced copy of each issue.",
+  "nodes": [
+    {
+      "id": "issues",
+      "kind": "source",
+      "config": {
+        "records": [
+          {
+            "number": 1201,
+            "title": "Webhook retries fire twice after a 502 from the upstream gateway",
+            "url": "https://github.com/skyline-labs/relay/issues/1201",
+            "state": "open",
+            "labels": [
+              "bug",
+              "area/webhooks"
+            ],
+            "priority": 4,
+            "user": {
+              "login": "mkhan"
+            },
+            "assignee": null,
+            "team": "platform",
+            "comments": 14,
+            "reactions": 9,
+            "createdAt": "2026-01-05T09:12:44Z",
+            "updatedAt": "2026-01-19T16:02:10Z"
+          },
+          {
+            "number": 1202,
+            "title": "Add OpenTelemetry span around queue dequeue",
+            "url": "https://github.com/skyline-labs/relay/issues/1202",
+            "state": "open",
+            "labels": [
+              "feature",
+              "area/observability"
+            ],
+            "priority": 2,
+            "user": {
+              "login": "tsato"
+            },
+            "assignee": "jlee",
+            "team": "platform",
+            "comments": 3,
+            "reactions": 4,
+            "createdAt": "2026-01-06T11:40:02Z",
+            "updatedAt": "2026-01-08T08:15:31Z"
+          },
+          {
+            "number": 1203,
+            "title": "SSRF via open redirect in the URL preview fetcher",
+            "url": "https://github.com/skyline-labs/relay/issues/1203",
+            "state": "open",
+            "labels": [
+              "security",
+              "bug",
+              "area/api"
+            ],
+            "priority": 5,
+            "user": {
+              "login": "ghsa-reporter"
+            },
+            "assignee": "rpatel",
+            "team": "security",
+            "comments": 22,
+            "reactions": 3,
+            "createdAt": "2026-01-06T14:03:19Z",
+            "updatedAt": "2026-01-20T10:44:00Z"
+          },
+          {
+            "number": 1204,
+            "title": "p99 latency regression in /v2/search after 3.4.0",
+            "url": "https://github.com/skyline-labs/relay/issues/1204",
+            "state": "open",
+            "labels": [
+              "bug",
+              "performance",
+              "area/search"
+            ],
+            "priority": 4,
+            "user": {
+              "login": "dnguyen"
+            },
+            "assignee": null,
+            "team": "search",
+            "comments": 18,
+            "reactions": 12,
+            "createdAt": "2026-01-07T07:55:12Z",
+            "updatedAt": "2026-01-18T13:21:45Z"
+          },
+          {
+            "number": 1205,
+            "title": "Docs: rate limit headers table is out of date",
+            "url": "https://github.com/skyline-labs/relay/issues/1205",
+            "state": "open",
+            "labels": [
+              "docs"
+            ],
+            "priority": 1,
+            "user": {
+              "login": "avega"
+            },
+            "assignee": null,
+            "team": "devrel",
+            "comments": 2,
+            "reactions": 1,
+            "createdAt": "2026-01-07T15:30:00Z",
+            "updatedAt": "2026-01-07T15:30:00Z"
+          },
+          {
+            "number": 1206,
+            "title": "CLI panics when relay.toml starts with a UTF-8 BOM",
+            "url": "https://github.com/skyline-labs/relay/issues/1206",
+            "state": "open",
+            "labels": [
+              "bug",
+              "area/cli"
+            ],
+            "priority": 3,
+            "user": {
+              "login": "olu"
+            },
+            "assignee": "mkhan",
+            "team": "platform",
+            "comments": 6,
+            "reactions": 2,
+            "createdAt": "2026-01-08T10:11:27Z",
+            "updatedAt": "2026-01-12T09:00:03Z"
+          },
+          {
+            "number": 1207,
+            "title": "Support SSO via the OIDC device authorization flow",
+            "url": "https://github.com/skyline-labs/relay/issues/1207",
+            "state": "open",
+            "labels": [
+              "feature",
+              "area/auth"
+            ],
+            "priority": 3,
+            "user": {
+              "login": "hjung"
+            },
+            "assignee": null,
+            "team": "identity",
+            "comments": 31,
+            "reactions": 57,
+            "createdAt": "2026-01-08T17:48:51Z",
+            "updatedAt": "2026-01-21T11:30:12Z"
+          },
+          {
+            "number": 1208,
+            "title": "Session cookie is missing the SameSite attribute",
+            "url": "https://github.com/skyline-labs/relay/issues/1208",
+            "state": "open",
+            "labels": [
+              "security",
+              "area/auth"
+            ],
+            "priority": 4,
+            "user": {
+              "login": "ghsa-reporter"
+            },
+            "assignee": "rpatel",
+            "team": "security",
+            "comments": 9,
+            "reactions": 2,
+            "createdAt": "2026-01-09T08:20:33Z",
+            "updatedAt": "2026-01-15T14:12:09Z"
+          },
+          {
+            "number": 1209,
+            "title": "Memory leak in websocket fan-out during reconnect storms",
+            "url": "https://github.com/skyline-labs/relay/issues/1209",
+            "state": "open",
+            "labels": [
+              "bug",
+              "performance",
+              "area/realtime"
+            ],
+            "priority": 5,
+            "user": {
+              "login": "kwame"
+            },
+            "assignee": "sfischer",
+            "team": "realtime",
+            "comments": 27,
+            "reactions": 15,
+            "createdAt": "2026-01-09T13:05:40Z",
+            "updatedAt": "2026-01-17T19:47:22Z"
+          },
+          {
+            "number": 1210,
+            "title": "Typo in CONTRIBUTING.md setup section",
+            "url": "https://github.com/skyline-labs/relay/issues/1210",
+            "state": "closed",
+            "labels": [
+              "docs",
+              "good first issue"
+            ],
+            "priority": 1,
+            "user": {
+              "login": "newcomer42"
+            },
+            "assignee": null,
+            "team": "devrel",
+            "comments": 1,
+            "reactions": 0,
+            "createdAt": "2026-01-10T06:44:18Z",
+            "updatedAt": "2026-01-10T12:00:00Z"
+          },
+          {
+            "number": 1211,
+            "title": "CSV export drops rows that contain embedded newlines",
+            "url": "https://github.com/skyline-labs/relay/issues/1211",
+            "state": "open",
+            "labels": [
+              "bug",
+              "area/export"
+            ],
+            "priority": 3,
+            "user": {
+              "login": "lbrandt"
+            },
+            "assignee": null,
+            "team": "data",
+            "comments": 8,
+            "reactions": 6,
+            "createdAt": "2026-01-10T09:27:55Z",
+            "updatedAt": "2026-01-16T10:10:10Z"
+          },
+          {
+            "number": 1212,
+            "title": "Add dark mode to the admin dashboard",
+            "url": "https://github.com/skyline-labs/relay/issues/1212",
+            "state": "open",
+            "labels": [
+              "feature",
+              "area/ui"
+            ],
+            "priority": 2,
+            "user": {
+              "login": "mrossi"
+            },
+            "assignee": null,
+            "team": "frontend",
+            "comments": 44,
+            "reactions": 120,
+            "createdAt": "2026-01-11T12:00:41Z",
+            "updatedAt": "2026-01-22T08:33:02Z"
+          },
+          {
+            "number": 1213,
+            "title": "Retry storm: webhooks delivered twice on 502",
+            "url": "https://github.com/skyline-labs/relay/issues/1213",
+            "state": "open",
+            "labels": [
+              "bug",
+              "area/webhooks"
+            ],
+            "priority": 4,
+            "user": {
+              "login": "jdoe"
+            },
+            "assignee": null,
+            "team": "platform",
+            "comments": 2,
+            "reactions": 0,
+            "createdAt": "2026-01-11T16:19:08Z",
+            "updatedAt": "2026-01-12T09:41:00Z",
+            "duplicateOf": 1201
+          },
+          {
+            "number": 1214,
+            "title": "Search index rebuild blocks writes for ~40s",
+            "url": "https://github.com/skyline-labs/relay/issues/1214",
+            "state": "open",
+            "labels": [
+              "bug",
+              "performance",
+              "area/search"
+            ],
+            "priority": 4,
+            "user": {
+              "login": "dnguyen"
+            },
+            "assignee": "priya",
+            "team": "search",
+            "comments": 12,
+            "reactions": 7,
+            "createdAt": "2026-01-12T08:02:37Z",
+            "updatedAt": "2026-01-19T07:58:14Z"
+          },
+          {
+            "number": 1215,
+            "title": "Bump lodash to patch prototype pollution advisory",
+            "url": "https://github.com/skyline-labs/relay/issues/1215",
+            "state": "open",
+            "labels": [
+              "security",
+              "dependencies"
+            ],
+            "priority": 3,
+            "user": {
+              "login": "dependabot"
+            },
+            "assignee": null,
+            "team": "platform",
+            "comments": 0,
+            "reactions": 0,
+            "createdAt": "2026-01-12T10:30:00Z",
+            "updatedAt": "2026-01-12T10:30:00Z"
+          },
+          {
+            "number": 1216,
+            "title": "`relay login` hangs on Windows Terminal",
+            "url": "https://github.com/skyline-labs/relay/issues/1216",
+            "state": "open",
+            "labels": [
+              "bug",
+              "area/cli",
+              "os/windows"
+            ],
+            "priority": 3,
+            "user": {
+              "login": "akiro"
+            },
+            "assignee": null,
+            "team": "platform",
+            "comments": 5,
+            "reactions": 8,
+            "createdAt": "2026-01-13T11:15:26Z",
+            "updatedAt": "2026-01-18T15:05:44Z"
+          },
+          {
+            "number": 1217,
+            "title": "Flaky test: realtime/presence.spec.ts times out on CI",
+            "url": "https://github.com/skyline-labs/relay/issues/1217",
+            "state": "open",
+            "labels": [
+              "bug",
+              "ci"
+            ],
+            "priority": 2,
+            "user": {
+              "login": "ci-bot"
+            },
+            "assignee": null,
+            "team": "realtime",
+            "comments": 4,
+            "reactions": 0,
+            "createdAt": "2026-01-13T14:42:09Z",
+            "updatedAt": "2026-01-20T06:12:51Z"
+          },
+          {
+            "number": 1218,
+            "title": "Explain idempotency keys in the API guide",
+            "url": "https://github.com/skyline-labs/relay/issues/1218",
+            "state": "open",
+            "labels": [
+              "docs",
+              "area/api"
+            ],
+            "priority": 2,
+            "user": {
+              "login": "avega"
+            },
+            "assignee": "avega",
+            "team": "devrel",
+            "comments": 3,
+            "reactions": 5,
+            "createdAt": "2026-01-14T09:08:15Z",
+            "updatedAt": "2026-01-16T12:40:00Z"
+          },
+          {
+            "number": 1219,
+            "title": "Timezone off-by-one in billing period rollover",
+            "url": "https://github.com/skyline-labs/relay/issues/1219",
+            "state": "open",
+            "labels": [
+              "bug",
+              "area/billing"
+            ],
+            "priority": 5,
+            "user": {
+              "login": "fchen"
+            },
+            "assignee": null,
+            "team": "billing",
+            "comments": 19,
+            "reactions": 11,
+            "createdAt": "2026-01-14T18:22:47Z",
+            "updatedAt": "2026-01-18T22:10:05Z"
+          },
+          {
+            "number": 1220,
+            "title": "Add a bulk archive endpoint for projects",
+            "url": "https://github.com/skyline-labs/relay/issues/1220",
+            "state": "open",
+            "labels": [
+              "feature",
+              "area/api"
+            ],
+            "priority": 3,
+            "user": {
+              "login": "tsato"
+            },
+            "assignee": null,
+            "team": "platform",
+            "comments": 7,
+            "reactions": 23,
+            "createdAt": "2026-01-15T07:31:59Z",
+            "updatedAt": "2026-01-19T09:09:09Z"
+          },
+          {
+            "number": 1221,
+            "title": "Rate limiter counts CORS OPTIONS preflight requests",
+            "url": "https://github.com/skyline-labs/relay/issues/1221",
+            "state": "closed",
+            "labels": [
+              "bug",
+              "area/api"
+            ],
+            "priority": 3,
+            "user": {
+              "login": "hjung"
+            },
+            "assignee": null,
+            "team": "platform",
+            "comments": 6,
+            "reactions": 4,
+            "createdAt": "2026-01-15T10:47:03Z",
+            "updatedAt": "2026-01-17T16:20:00Z"
+          },
+          {
+            "number": 1222,
+            "title": "N+1 queries on the /v2/projects listing",
+            "url": "https://github.com/skyline-labs/relay/issues/1222",
+            "state": "open",
+            "labels": [
+              "performance",
+              "area/api"
+            ],
+            "priority": 4,
+            "user": {
+              "login": "priya"
+            },
+            "assignee": "priya",
+            "team": "platform",
+            "comments": 10,
+            "reactions": 9,
+            "createdAt": "2026-01-15T13:13:13Z",
+            "updatedAt": "2026-01-21T10:02:47Z"
+          },
+          {
+            "number": 1223,
+            "title": "Audit log omits the actor for API-key actions",
+            "url": "https://github.com/skyline-labs/relay/issues/1223",
+            "state": "open",
+            "labels": [
+              "security",
+              "bug",
+              "area/audit"
+            ],
+            "priority": 4,
+            "user": {
+              "login": "rpatel"
+            },
+            "assignee": "rpatel",
+            "team": "security",
+            "comments": 11,
+            "reactions": 6,
+            "createdAt": "2026-01-16T08:55:20Z",
+            "updatedAt": "2026-01-20T17:35:29Z"
+          },
+          {
+            "number": 1224,
+            "title": "Pagination cursor breaks on unicode project names",
+            "url": "https://github.com/skyline-labs/relay/issues/1224",
+            "state": "open",
+            "labels": [
+              "bug",
+              "area/api"
+            ],
+            "priority": 3,
+            "user": {
+              "login": "mrossi"
+            },
+            "assignee": null,
+            "team": "platform",
+            "comments": 9,
+            "reactions": 3,
+            "createdAt": "2026-01-16T15:04:38Z",
+            "updatedAt": "2026-01-19T11:48:16Z"
+          },
+          {
+            "number": 1225,
+            "title": "Docs: migration guide for v3 webhook signatures",
+            "url": "https://github.com/skyline-labs/relay/issues/1225",
+            "state": "open",
+            "labels": [
+              "docs",
+              "area/webhooks"
+            ],
+            "priority": 3,
+            "user": {
+              "login": "avega"
+            },
+            "assignee": null,
+            "team": "devrel",
+            "comments": 5,
+            "reactions": 14,
+            "createdAt": "2026-01-17T09:19:44Z",
+            "updatedAt": "2026-01-21T13:00:00Z"
+          },
+          {
+            "number": 1226,
+            "title": "Cold start of the worker pool takes 9s",
+            "url": "https://github.com/skyline-labs/relay/issues/1226",
+            "state": "open",
+            "labels": [
+              "performance",
+              "area/workers"
+            ],
+            "priority": 3,
+            "user": {
+              "login": "kwame"
+            },
+            "assignee": null,
+            "team": "realtime",
+            "comments": 4,
+            "reactions": 5,
+            "createdAt": "2026-01-17T12:36:21Z",
+            "updatedAt": "2026-01-18T08:08:08Z"
+          },
+          {
+            "number": 1227,
+            "title": "500 on empty JSON body in PATCH /v2/users/:id",
+            "url": "https://github.com/skyline-labs/relay/issues/1227",
+            "state": "open",
+            "labels": [
+              "bug",
+              "area/api"
+            ],
+            "priority": 4,
+            "user": {
+              "login": "lbrandt"
+            },
+            "assignee": null,
+            "team": "identity",
+            "comments": 7,
+            "reactions": 2,
+            "createdAt": "2026-01-18T07:40:12Z",
+            "updatedAt": "2026-01-20T09:27:33Z"
+          },
+          {
+            "number": 1228,
+            "title": "Terraform provider: add a data source for teams",
+            "url": "https://github.com/skyline-labs/relay/issues/1228",
+            "state": "open",
+            "labels": [
+              "feature",
+              "area/integrations"
+            ],
+            "priority": 2,
+            "user": {
+              "login": "sfischer"
+            },
+            "assignee": null,
+            "team": "platform",
+            "comments": 15,
+            "reactions": 31,
+            "createdAt": "2026-01-18T10:02:58Z",
+            "updatedAt": "2026-01-22T07:44:19Z"
+          },
+          {
+            "number": 1229,
+            "title": "Stored XSS in markdown preview via javascript: links",
+            "url": "https://github.com/skyline-labs/relay/issues/1229",
+            "state": "open",
+            "labels": [
+              "security",
+              "bug",
+              "area/ui"
+            ],
+            "priority": 5,
+            "user": {
+              "login": "ghsa-reporter"
+            },
+            "assignee": "mrossi",
+            "team": "security",
+            "comments": 16,
+            "reactions": 4,
+            "createdAt": "2026-01-18T19:55:30Z",
+            "updatedAt": "2026-01-21T21:14:56Z"
+          },
+          {
+            "number": 1230,
+            "title": "Thumbnails rendered at the wrong DPI on retina displays",
+            "url": "https://github.com/skyline-labs/relay/issues/1230",
+            "state": "open",
+            "labels": [
+              "bug",
+              "area/ui"
+            ],
+            "priority": 2,
+            "user": {
+              "login": "mrossi"
+            },
+            "assignee": null,
+            "team": "frontend",
+            "comments": 3,
+            "reactions": 2,
+            "createdAt": "2026-01-19T08:14:05Z",
+            "updatedAt": "2026-01-19T08:14:05Z"
+          },
+          {
+            "number": 1231,
+            "title": "Billing emails sent twice when an invoice is retried",
+            "url": "https://github.com/skyline-labs/relay/issues/1231",
+            "state": "closed",
+            "labels": [
+              "bug",
+              "area/billing"
+            ],
+            "priority": 4,
+            "user": {
+              "login": "fchen"
+            },
+            "assignee": null,
+            "team": "billing",
+            "comments": 13,
+            "reactions": 5,
+            "createdAt": "2026-01-19T11:29:42Z",
+            "updatedAt": "2026-01-21T15:01:30Z"
+          },
+          {
+            "number": 1232,
+            "title": "Double webhook delivery after gateway error",
+            "url": "https://github.com/skyline-labs/relay/issues/1232",
+            "state": "open",
+            "labels": [
+              "bug",
+              "area/webhooks"
+            ],
+            "priority": 3,
+            "user": {
+              "login": "kwame"
+            },
+            "assignee": null,
+            "team": "platform",
+            "comments": 1,
+            "reactions": 0,
+            "createdAt": "2026-01-19T17:07:16Z",
+            "updatedAt": "2026-01-20T08:00:00Z",
+            "duplicateOf": 1201
+          },
+          {
+            "number": 1233,
+            "title": "Gzip not negotiated for HTTP/2 clients",
+            "url": "https://github.com/skyline-labs/relay/issues/1233",
+            "state": "open",
+            "labels": [
+              "performance",
+              "area/api"
+            ],
+            "priority": 3,
+            "user": {
+              "login": "dnguyen"
+            },
+            "assignee": null,
+            "team": "platform",
+            "comments": 2,
+            "reactions": 1,
+            "createdAt": "2026-01-20T09:50:27Z",
+            "updatedAt": "2026-01-20T09:50:27Z"
+          },
+          {
+            "number": 1209,
+            "title": "Memory leak in websocket fan-out during reconnect storms",
+            "url": "https://github.com/skyline-labs/relay/issues/1209",
+            "state": "open",
+            "labels": [
+              "bug",
+              "performance",
+              "area/realtime"
+            ],
+            "priority": 5,
+            "user": {
+              "login": "kwame"
+            },
+            "assignee": "sfischer",
+            "team": "realtime",
+            "comments": 31,
+            "reactions": 18,
+            "createdAt": "2026-01-09T13:05:40Z",
+            "updatedAt": "2026-01-22T09:12:03Z"
+          },
+          {
+            "number": 1203,
+            "title": "SSRF via open redirect in the URL preview fetcher",
+            "url": "https://github.com/skyline-labs/relay/issues/1203",
+            "state": "open",
+            "labels": [
+              "security",
+              "bug",
+              "area/api"
+            ],
+            "priority": 5,
+            "user": {
+              "login": "ghsa-reporter"
+            },
+            "assignee": "rpatel",
+            "team": "security",
+            "comments": 25,
+            "reactions": 4,
+            "createdAt": "2026-01-06T14:03:19Z",
+            "updatedAt": "2026-01-22T11:05:47Z"
+          },
+          {
+            "number": 1219,
+            "title": "Timezone off-by-one in billing period rollover",
+            "url": "https://github.com/skyline-labs/relay/issues/1219",
+            "state": "open",
+            "labels": [
+              "bug",
+              "area/billing"
+            ],
+            "priority": 5,
+            "user": {
+              "login": "fchen"
+            },
+            "assignee": "oadeyemi",
+            "team": "billing",
+            "comments": 21,
+            "reactions": 12,
+            "createdAt": "2026-01-14T18:22:47Z",
+            "updatedAt": "2026-01-22T13:30:18Z"
+          }
+        ]
+      },
+      "position": {
+        "x": 80,
+        "y": 300
+      }
+    },
+    {
+      "id": "label",
+      "kind": "param",
+      "config": {
+        "name": "label",
+        "type": "string",
+        "default": "bug",
+        "description": "Issue label to triage",
+        "enum": [
+          "bug",
+          "docs",
+          "feature",
+          "performance",
+          "security"
+        ]
+      },
+      "position": {
+        "x": 80,
+        "y": 80
+      }
+    },
+    {
+      "id": "min-priority",
+      "kind": "param",
+      "config": {
+        "name": "minPriority",
+        "type": "number",
+        "default": 3,
+        "description": "Minimum priority (1 = trivial, 5 = critical)"
+      },
+      "position": {
+        "x": 80,
+        "y": 520
+      }
+    },
+    {
+      "id": "open-labeled",
+      "kind": "filter",
+      "config": {
+        "combinator": "and",
+        "predicates": [
+          {
+            "field": "labels",
+            "op": "contains",
+            "value": "{{label}}"
+          },
+          {
+            "field": "priority",
+            "op": "gte",
+            "value": "{{minPriority}}"
+          },
+          {
+            "field": "state",
+            "op": "neq",
+            "value": "closed"
+          },
+          {
+            "field": "duplicateOf",
+            "op": "not_exists"
+          }
+        ]
+      },
+      "position": {
+        "x": 340,
+        "y": 300
+      }
+    },
+    {
+      "id": "latest-sync",
+      "kind": "dedupe",
+      "config": {
+        "field": "number",
+        "keep": "last"
+      },
+      "position": {
+        "x": 600,
+        "y": 300
+      }
+    },
+    {
+      "id": "triage-card",
+      "kind": "transform",
+      "config": {
+        "operations": [
+          {
+            "op": "rename",
+            "from": "user.login",
+            "to": "author"
+          },
+          {
+            "op": "coalesce",
+            "target": "owner",
+            "sources": [
+              "assignee",
+              "team"
+            ]
+          },
+          {
+            "op": "template",
+            "target": "headline",
+            "template": "#{{number}} [P{{priority}}] {{title}}"
+          },
+          {
+            "op": "math",
+            "target": "triageScore",
+            "expr": {
+              "op": "add",
+              "operands": [
+                {
+                  "kind": "expr",
+                  "expr": {
+                    "op": "mul",
+                    "operands": [
+                      {
+                        "kind": "field",
+                        "path": "priority"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": 10
+                      }
+                    ]
+                  }
+                },
+                {
+                  "kind": "expr",
+                  "expr": {
+                    "op": "min",
+                    "operands": [
+                      {
+                        "kind": "field",
+                        "path": "comments"
+                      },
+                      {
+                        "kind": "literal",
+                        "value": 25
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "op": "pick",
+            "fields": [
+              "number",
+              "headline",
+              "url",
+              "priority",
+              "labels",
+              "author",
+              "owner",
+              "comments",
+              "triageScore",
+              "updatedAt"
+            ]
+          }
+        ]
+      },
+      "position": {
+        "x": 860,
+        "y": 300
+      }
+    },
+    {
+      "id": "rank",
+      "kind": "sort",
+      "config": {
+        "field": "triageScore",
+        "direction": "desc"
+      },
+      "position": {
+        "x": 1120,
+        "y": 300
+      }
+    },
+    {
+      "id": "triage-report",
+      "kind": "output",
+      "config": {
+        "name": "github-issue-triage",
+        "shape": "summary",
+        "metadata": {
+          "repository": "skyline-labs/relay",
+          "rankedBy": "triageScore = priority * 10 + min(comments, 25)"
+        }
+      },
+      "position": {
+        "x": 1380,
+        "y": 300
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-issues-filter",
+      "source": "issues",
+      "target": "open-labeled"
+    },
+    {
+      "id": "e2-label-filter",
+      "source": "label",
+      "target": "open-labeled"
+    },
+    {
+      "id": "e3-priority-filter",
+      "source": "min-priority",
+      "target": "open-labeled"
+    },
+    {
+      "id": "e4-filter-dedupe",
+      "source": "open-labeled",
+      "target": "latest-sync"
+    },
+    {
+      "id": "e5-dedupe-transform",
+      "source": "latest-sync",
+      "target": "triage-card"
+    },
+    {
+      "id": "e6-transform-sort",
+      "source": "triage-card",
+      "target": "rank"
+    },
+    {
+      "id": "e7-sort-output",
+      "source": "rank",
+      "target": "triage-report"
+    }
+  ]
+}

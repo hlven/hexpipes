@@ -1,0 +1,625 @@
+{
+  "version": 1,
+  "id": "incident-log-autopsy",
+  "name": "Incident Log Autopsy",
+  "description": "Groups production request logs at or above an HTTP status threshold by service, with incident counts, latency stats, and the failing endpoints and error codes.",
+  "nodes": [
+    {
+      "id": "request-logs",
+      "kind": "source",
+      "config": {
+        "records": [
+          {
+            "requestId": "req_7a3f00",
+            "timestamp": "2026-01-21T03:00:00.000Z",
+            "service": "checkout-api",
+            "endpoint": "POST /v1/checkout",
+            "status": 200,
+            "latencyMs": 182,
+            "region": "us-east-1",
+            "environment": "production"
+          },
+          {
+            "requestId": "req_7a3f25",
+            "timestamp": "2026-01-21T03:00:41.000Z",
+            "service": "checkout-api",
+            "endpoint": "POST /v1/checkout",
+            "status": 502,
+            "latencyMs": 3014,
+            "region": "us-east-1",
+            "environment": "production",
+            "errorCode": "UPSTREAM_BAD_GATEWAY"
+          },
+          {
+            "requestId": "req_7a3f4a",
+            "timestamp": "2026-01-21T03:01:22.000Z",
+            "service": "payments-svc",
+            "endpoint": "POST /v1/charges",
+            "status": 504,
+            "latencyMs": 10002,
+            "region": "us-east-1",
+            "environment": "production",
+            "errorCode": "PSP_TIMEOUT"
+          },
+          {
+            "requestId": "req_7a3f6f",
+            "timestamp": "2026-01-21T03:02:03.000Z",
+            "service": "auth-gateway",
+            "endpoint": "POST /oauth/token",
+            "status": 200,
+            "latencyMs": 48,
+            "region": "eu-west-1",
+            "environment": "production"
+          },
+          {
+            "requestId": "req_7a3f94",
+            "timestamp": "2026-01-21T03:02:44.000Z",
+            "service": "search-svc",
+            "endpoint": "GET /v2/search",
+            "status": 503,
+            "latencyMs": 1250,
+            "region": "eu-west-1",
+            "environment": "production",
+            "errorCode": "SHARD_UNAVAILABLE"
+          },
+          {
+            "requestId": "req_7a3fb9",
+            "timestamp": "2026-01-21T03:03:25.000Z",
+            "service": "checkout-api",
+            "endpoint": "GET /v1/cart",
+            "status": 404,
+            "latencyMs": 22,
+            "region": "us-east-1",
+            "environment": "production",
+            "errorCode": "CART_NOT_FOUND"
+          },
+          {
+            "requestId": "req_7a3fde",
+            "timestamp": "2026-01-21T03:04:06.000Z",
+            "service": "payments-svc",
+            "endpoint": "POST /v1/charges",
+            "status": 500,
+            "latencyMs": 870,
+            "region": "us-east-1",
+            "environment": "production",
+            "errorCode": "LEDGER_WRITE_FAILED"
+          },
+          {
+            "requestId": "req_7a4003",
+            "timestamp": "2026-01-21T03:04:47.000Z",
+            "service": "inventory-svc",
+            "endpoint": "PUT /v1/stock/:sku",
+            "status": 409,
+            "latencyMs": 64,
+            "region": "us-west-2",
+            "environment": "production",
+            "errorCode": "VERSION_CONFLICT"
+          },
+          {
+            "requestId": "req_7a4028",
+            "timestamp": "2026-01-21T03:05:28.000Z",
+            "service": "checkout-api",
+            "endpoint": "POST /v1/checkout",
+            "status": 502,
+            "latencyMs": 2988,
+            "region": "us-east-1",
+            "environment": "production",
+            "errorCode": "UPSTREAM_BAD_GATEWAY"
+          },
+          {
+            "requestId": "req_7a404d",
+            "timestamp": "2026-01-21T03:06:09.000Z",
+            "service": "notification-worker",
+            "endpoint": "POST /internal/email",
+            "status": 500,
+            "latencyMs": 412,
+            "region": "us-east-1",
+            "environment": "production",
+            "errorCode": "SMTP_REJECTED"
+          },
+          {
+            "requestId": "req_7a4072",
+            "timestamp": "2026-01-21T03:06:50.000Z",
+            "service": "search-svc",
+            "endpoint": "GET /v2/search",
+            "status": 200,
+            "latencyMs": 95,
+            "region": "eu-west-1",
+            "environment": "production"
+          },
+          {
+            "requestId": "req_7a4097",
+            "timestamp": "2026-01-21T03:07:31.000Z",
+            "service": "payments-svc",
+            "endpoint": "POST /v1/refunds",
+            "status": 503,
+            "latencyMs": 1502,
+            "region": "us-east-1",
+            "environment": "production",
+            "errorCode": "PSP_CIRCUIT_OPEN"
+          },
+          {
+            "requestId": "req_7a40bc",
+            "timestamp": "2026-01-21T03:08:12.000Z",
+            "service": "auth-gateway",
+            "endpoint": "POST /oauth/token",
+            "status": 429,
+            "latencyMs": 12,
+            "region": "eu-west-1",
+            "environment": "production",
+            "errorCode": "RATE_LIMITED"
+          },
+          {
+            "requestId": "req_7a40e1",
+            "timestamp": "2026-01-21T03:08:53.000Z",
+            "service": "checkout-api",
+            "endpoint": "POST /v1/checkout",
+            "status": 500,
+            "latencyMs": 640,
+            "region": "eu-west-1",
+            "environment": "production",
+            "errorCode": "NULL_SHIPPING_ADDRESS"
+          },
+          {
+            "requestId": "req_7a4106",
+            "timestamp": "2026-01-21T03:09:34.000Z",
+            "service": "search-svc",
+            "endpoint": "GET /v2/suggest",
+            "status": 504,
+            "latencyMs": 5003,
+            "region": "eu-west-1",
+            "environment": "production",
+            "errorCode": "QUERY_TIMEOUT"
+          },
+          {
+            "requestId": "req_7a412b",
+            "timestamp": "2026-01-21T03:10:15.000Z",
+            "service": "inventory-svc",
+            "endpoint": "GET /v1/stock/:sku",
+            "status": 200,
+            "latencyMs": 31,
+            "region": "us-west-2",
+            "environment": "production"
+          },
+          {
+            "requestId": "req_7a4150",
+            "timestamp": "2026-01-21T03:10:56.000Z",
+            "service": "payments-svc",
+            "endpoint": "POST /v1/charges",
+            "status": 504,
+            "latencyMs": 10001,
+            "region": "us-east-1",
+            "environment": "production",
+            "errorCode": "PSP_TIMEOUT"
+          },
+          {
+            "requestId": "req_7a4175",
+            "timestamp": "2026-01-21T03:11:37.000Z",
+            "service": "checkout-api",
+            "endpoint": "POST /v1/checkout",
+            "status": 500,
+            "latencyMs": 588,
+            "region": "staging-1",
+            "environment": "staging",
+            "errorCode": "NULL_SHIPPING_ADDRESS"
+          },
+          {
+            "requestId": "req_7a419a",
+            "timestamp": "2026-01-21T03:12:18.000Z",
+            "service": "auth-gateway",
+            "endpoint": "GET /oauth/jwks",
+            "status": 503,
+            "latencyMs": 2210,
+            "region": "eu-west-1",
+            "environment": "production",
+            "errorCode": "KMS_UNAVAILABLE"
+          },
+          {
+            "requestId": "req_7a41bf",
+            "timestamp": "2026-01-21T03:12:59.000Z",
+            "service": "notification-worker",
+            "endpoint": "POST /internal/sms",
+            "status": 502,
+            "latencyMs": 3320,
+            "region": "us-east-1",
+            "environment": "production",
+            "errorCode": "SMS_PROVIDER_5XX"
+          },
+          {
+            "requestId": "req_7a41e4",
+            "timestamp": "2026-01-21T03:13:40.000Z",
+            "service": "checkout-api",
+            "endpoint": "POST /v1/checkout",
+            "status": 502,
+            "latencyMs": 3041,
+            "region": "us-east-1",
+            "environment": "production",
+            "errorCode": "UPSTREAM_BAD_GATEWAY"
+          },
+          {
+            "requestId": "req_7a4209",
+            "timestamp": "2026-01-21T03:14:21.000Z",
+            "service": "search-svc",
+            "endpoint": "GET /v2/search",
+            "status": 503,
+            "latencyMs": 1198,
+            "region": "eu-west-1",
+            "environment": "production",
+            "errorCode": "SHARD_UNAVAILABLE"
+          },
+          {
+            "requestId": "req_7a422e",
+            "timestamp": "2026-01-21T03:15:02.000Z",
+            "service": "payments-svc",
+            "endpoint": "POST /v1/charges",
+            "status": 500,
+            "latencyMs": 902,
+            "region": "us-east-1",
+            "environment": "production",
+            "errorCode": "LEDGER_WRITE_FAILED"
+          },
+          {
+            "requestId": "req_7a4253",
+            "timestamp": "2026-01-21T03:15:43.000Z",
+            "service": "inventory-svc",
+            "endpoint": "PUT /v1/stock/:sku",
+            "status": 500,
+            "latencyMs": 355,
+            "region": "us-west-2",
+            "environment": "production",
+            "errorCode": "DEADLOCK_DETECTED"
+          },
+          {
+            "requestId": "req_7a4278",
+            "timestamp": "2026-01-21T03:16:24.000Z",
+            "service": "checkout-api",
+            "endpoint": "GET /v1/cart",
+            "status": 200,
+            "latencyMs": 18,
+            "region": "us-east-1",
+            "environment": "production"
+          },
+          {
+            "requestId": "req_7a429d",
+            "timestamp": "2026-01-21T03:17:05.000Z",
+            "service": "auth-gateway",
+            "endpoint": "POST /oauth/token",
+            "status": 500,
+            "latencyMs": 230,
+            "region": "eu-west-1",
+            "environment": "production",
+            "errorCode": "SIGNING_KEY_ROTATION"
+          },
+          {
+            "requestId": "req_7a42c2",
+            "timestamp": "2026-01-21T03:17:46.000Z",
+            "service": "payments-svc",
+            "endpoint": "POST /v1/charges",
+            "status": 504,
+            "latencyMs": 10003,
+            "region": "us-east-1",
+            "environment": "production",
+            "errorCode": "PSP_TIMEOUT"
+          },
+          {
+            "requestId": "req_7a42e7",
+            "timestamp": "2026-01-21T03:18:27.000Z",
+            "service": "search-svc",
+            "endpoint": "GET /v2/search",
+            "status": 500,
+            "latencyMs": 410,
+            "region": "staging-1",
+            "environment": "staging",
+            "errorCode": "MAPPING_EXCEPTION"
+          },
+          {
+            "requestId": "req_7a430c",
+            "timestamp": "2026-01-21T03:19:08.000Z",
+            "service": "notification-worker",
+            "endpoint": "POST /internal/email",
+            "status": 500,
+            "latencyMs": 398,
+            "region": "us-east-1",
+            "environment": "production",
+            "errorCode": "SMTP_REJECTED"
+          },
+          {
+            "requestId": "req_7a4331",
+            "timestamp": "2026-01-21T03:19:49.000Z",
+            "service": "checkout-api",
+            "endpoint": "POST /v1/checkout",
+            "status": 503,
+            "latencyMs": 1520,
+            "region": "eu-west-1",
+            "environment": "production",
+            "errorCode": "PAYMENTS_DEGRADED"
+          },
+          {
+            "requestId": "req_7a4356",
+            "timestamp": "2026-01-21T03:20:30.000Z",
+            "service": "inventory-svc",
+            "endpoint": "GET /v1/stock/:sku",
+            "status": 504,
+            "latencyMs": 5010,
+            "region": "us-west-2",
+            "environment": "production",
+            "errorCode": "REPLICA_LAG"
+          },
+          {
+            "requestId": "req_7a437b",
+            "timestamp": "2026-01-21T03:21:11.000Z",
+            "service": "payments-svc",
+            "endpoint": "POST /v1/refunds",
+            "status": 503,
+            "latencyMs": 1499,
+            "region": "us-east-1",
+            "environment": "production",
+            "errorCode": "PSP_CIRCUIT_OPEN"
+          },
+          {
+            "requestId": "req_7a43a0",
+            "timestamp": "2026-01-21T03:21:52.000Z",
+            "service": "auth-gateway",
+            "endpoint": "POST /oauth/token",
+            "status": 200,
+            "latencyMs": 51,
+            "region": "us-east-1",
+            "environment": "production"
+          },
+          {
+            "requestId": "req_7a43c5",
+            "timestamp": "2026-01-21T03:22:33.000Z",
+            "service": "checkout-api",
+            "endpoint": "POST /v1/checkout",
+            "status": 502,
+            "latencyMs": 3007,
+            "region": "us-east-1",
+            "environment": "production",
+            "errorCode": "UPSTREAM_BAD_GATEWAY"
+          },
+          {
+            "requestId": "req_7a43ea",
+            "timestamp": "2026-01-21T03:23:14.000Z",
+            "service": "search-svc",
+            "endpoint": "GET /v2/suggest",
+            "status": 504,
+            "latencyMs": 5001,
+            "region": "eu-west-1",
+            "environment": "production",
+            "errorCode": "QUERY_TIMEOUT"
+          },
+          {
+            "requestId": "req_7a440f",
+            "timestamp": "2026-01-21T03:23:55.000Z",
+            "service": "payments-svc",
+            "endpoint": "GET /v1/charges/:id",
+            "status": 404,
+            "latencyMs": 27,
+            "region": "us-east-1",
+            "environment": "production",
+            "errorCode": "CHARGE_NOT_FOUND"
+          },
+          {
+            "requestId": "req_7a4434",
+            "timestamp": "2026-01-21T03:24:36.000Z",
+            "service": "notification-worker",
+            "endpoint": "POST /internal/push",
+            "status": 503,
+            "latencyMs": 1804,
+            "region": "us-west-2",
+            "environment": "production",
+            "errorCode": "APNS_UNAVAILABLE"
+          },
+          {
+            "requestId": "req_7a4459",
+            "timestamp": "2026-01-21T03:25:17.000Z",
+            "service": "checkout-api",
+            "endpoint": "POST /v1/checkout",
+            "status": 500,
+            "latencyMs": 702,
+            "region": "us-east-1",
+            "environment": "production",
+            "errorCode": "NULL_SHIPPING_ADDRESS"
+          },
+          {
+            "requestId": "req_7a447e",
+            "timestamp": "2026-01-21T03:25:58.000Z",
+            "service": "payments-svc",
+            "endpoint": "POST /v1/charges",
+            "status": 502,
+            "latencyMs": 2950,
+            "region": "us-east-1",
+            "environment": "production",
+            "errorCode": "PSP_BAD_GATEWAY"
+          },
+          {
+            "requestId": "req_7a44a3",
+            "timestamp": "2026-01-21T03:26:39.000Z",
+            "service": "inventory-svc",
+            "endpoint": "PUT /v1/stock/:sku",
+            "status": 409,
+            "latencyMs": 58,
+            "region": "us-west-2",
+            "environment": "production",
+            "errorCode": "VERSION_CONFLICT"
+          },
+          {
+            "requestId": "req_7a44c8",
+            "timestamp": "2026-01-21T03:27:20.000Z",
+            "service": "auth-gateway",
+            "endpoint": "GET /oauth/jwks",
+            "status": 503,
+            "latencyMs": 2195,
+            "region": "eu-west-1",
+            "environment": "production",
+            "errorCode": "KMS_UNAVAILABLE"
+          },
+          {
+            "requestId": "req_7a44ed",
+            "timestamp": "2026-01-21T03:28:01.000Z",
+            "service": "search-svc",
+            "endpoint": "GET /v2/search",
+            "status": 503,
+            "latencyMs": 1230,
+            "region": "eu-west-1",
+            "environment": "production",
+            "errorCode": "SHARD_UNAVAILABLE"
+          }
+        ]
+      },
+      "position": {
+        "x": 80,
+        "y": 300
+      }
+    },
+    {
+      "id": "min-status",
+      "kind": "param",
+      "config": {
+        "name": "minStatus",
+        "type": "number",
+        "default": 500,
+        "description": "Minimum HTTP status code to treat as an incident (e.g. 400 or 500)"
+      },
+      "position": {
+        "x": 80,
+        "y": 80
+      }
+    },
+    {
+      "id": "prod-failures",
+      "kind": "filter",
+      "config": {
+        "combinator": "and",
+        "predicates": [
+          {
+            "field": "status",
+            "op": "gte",
+            "value": "{{minStatus}}"
+          },
+          {
+            "field": "status",
+            "op": "lt",
+            "value": 600
+          },
+          {
+            "field": "environment",
+            "op": "eq",
+            "value": "production"
+          }
+        ]
+      },
+      "position": {
+        "x": 340,
+        "y": 300
+      }
+    },
+    {
+      "id": "by-service",
+      "kind": "group",
+      "config": {
+        "by": "service",
+        "aggregations": [
+          {
+            "as": "count",
+            "kind": "count"
+          },
+          {
+            "as": "avgLatencyMs",
+            "kind": "avg",
+            "field": "latencyMs"
+          },
+          {
+            "as": "minLatencyMs",
+            "kind": "min",
+            "field": "latencyMs"
+          },
+          {
+            "as": "maxLatencyMs",
+            "kind": "max",
+            "field": "latencyMs"
+          },
+          {
+            "as": "totalLatencyMs",
+            "kind": "sum",
+            "field": "latencyMs"
+          },
+          {
+            "as": "firstSeen",
+            "kind": "first",
+            "field": "timestamp"
+          },
+          {
+            "as": "endpoints",
+            "kind": "collect",
+            "field": "endpoint"
+          },
+          {
+            "as": "errorCodes",
+            "kind": "collect",
+            "field": "errorCode"
+          }
+        ]
+      },
+      "position": {
+        "x": 600,
+        "y": 300
+      }
+    },
+    {
+      "id": "worst-first",
+      "kind": "sort",
+      "config": {
+        "field": "count",
+        "direction": "desc"
+      },
+      "position": {
+        "x": 860,
+        "y": 300
+      }
+    },
+    {
+      "id": "autopsy",
+      "kind": "output",
+      "config": {
+        "name": "incident-log-autopsy",
+        "shape": "summary",
+        "metadata": {
+          "window": "2026-01-21T03:00Z/PT30M",
+          "groupedBy": "service"
+        }
+      },
+      "position": {
+        "x": 1120,
+        "y": 300
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-logs-filter",
+      "source": "request-logs",
+      "target": "prod-failures"
+    },
+    {
+      "id": "e2-status-filter",
+      "source": "min-status",
+      "target": "prod-failures"
+    },
+    {
+      "id": "e3-filter-group",
+      "source": "prod-failures",
+      "target": "by-service"
+    },
+    {
+      "id": "e4-group-sort",
+      "source": "by-service",
+      "target": "worst-first"
+    },
+    {
+      "id": "e5-sort-output",
+      "source": "worst-first",
+      "target": "autopsy"
+    }
+  ]
+}

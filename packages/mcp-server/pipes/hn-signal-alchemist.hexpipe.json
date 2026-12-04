@@ -1,0 +1,543 @@
+{
+  "version": 1,
+  "id": "hn-signal-alchemist",
+  "name": "HN Signal Alchemist",
+  "description": "Distills Hacker News link stories above a points threshold into a top-10 list ranked by an engagement score, skipping titles with an excluded keyword.",
+  "nodes": [
+    {
+      "id": "hn-stories",
+      "kind": "source",
+      "config": {
+        "records": [
+          {
+            "objectID": "46210391",
+            "title": "Show HN: A deterministic dataflow studio that compiles to MCP servers",
+            "url": "https://hexpipes.dev",
+            "author": "pipewright",
+            "points": 412,
+            "num_comments": 168,
+            "created_at": "2026-01-21T14:02:11Z"
+          },
+          {
+            "objectID": "46208877",
+            "title": "SQLite's new JSONB functions are faster than you think",
+            "url": "https://sqlite.org/jsonb.html",
+            "author": "dlwh",
+            "points": 538,
+            "num_comments": 201,
+            "created_at": "2026-01-21T09:44:30Z"
+          },
+          {
+            "objectID": "46207102",
+            "title": "The hidden cost of retries in distributed systems",
+            "url": "https://brooker.co.za/blog/retries",
+            "author": "mjb",
+            "points": 344,
+            "num_comments": 97,
+            "created_at": "2026-01-21T06:15:02Z"
+          },
+          {
+            "objectID": "46205519",
+            "title": "Ask HN: Who is hiring? (January 2026)",
+            "author": "whoishiring",
+            "points": 690,
+            "num_comments": 1204,
+            "created_at": "2026-01-02T16:00:00Z"
+          },
+          {
+            "objectID": "46204433",
+            "title": "Rewriting our build system in Zig cut CI time by 70%",
+            "url": "https://engineering.example.com/zig-build",
+            "author": "tbrandt",
+            "points": 287,
+            "num_comments": 154,
+            "created_at": "2026-01-20T18:22:47Z"
+          },
+          {
+            "objectID": "46203987",
+            "title": "Quillbase (YC W26) is hiring founding engineers",
+            "url": "https://www.ycombinator.com/companies/quillbase/jobs",
+            "author": "quillbase",
+            "points": 120,
+            "num_comments": 0,
+            "created_at": "2026-01-20T17:00:00Z"
+          },
+          {
+            "objectID": "46202210",
+            "title": "Postgres 18 asynchronous I/O benchmarks",
+            "url": "https://www.postgresql.org/about/news/",
+            "author": "anarazel_fan",
+            "points": 461,
+            "num_comments": 133,
+            "created_at": "2026-01-20T12:10:09Z"
+          },
+          {
+            "objectID": "46201156",
+            "title": "Why I still use Make in 2026",
+            "url": "https://blog.example.org/make-2026",
+            "author": "kvd",
+            "points": 96,
+            "num_comments": 88,
+            "created_at": "2026-01-20T08:30:41Z"
+          },
+          {
+            "objectID": "46199974",
+            "title": "A visual guide to CRDTs",
+            "url": "https://crdt.example.net/visual-guide",
+            "author": "lorien",
+            "points": 375,
+            "num_comments": 62,
+            "created_at": "2026-01-19T21:48:12Z"
+          },
+          {
+            "objectID": "46198830",
+            "title": "Yahoo Pipes was ahead of its time",
+            "url": "https://pipes-retro.example.com",
+            "author": "oldweb",
+            "points": 233,
+            "num_comments": 119,
+            "created_at": "2026-01-19T15:05:55Z"
+          },
+          {
+            "objectID": "46197715",
+            "title": "Ask HN: How do you keep LLM agents from hallucinating tool output?",
+            "author": "aisre",
+            "points": 182,
+            "num_comments": 147,
+            "created_at": "2026-01-19T11:27:36Z"
+          },
+          {
+            "objectID": "46196640",
+            "title": "WebGPU compute shaders for log parsing",
+            "url": "https://gpu-logs.example.dev",
+            "author": "shaderkid",
+            "points": 158,
+            "num_comments": 41,
+            "created_at": "2026-01-19T07:59:03Z"
+          },
+          {
+            "objectID": "46195502",
+            "title": "The Rust compiler now builds 20% faster with parallel front end",
+            "url": "https://blog.rust-lang.org/",
+            "author": "steveklabnik_fan",
+            "points": 612,
+            "num_comments": 245,
+            "created_at": "2026-01-18T19:40:18Z"
+          },
+          {
+            "objectID": "46194411",
+            "title": "Mistakes I made scaling a websocket service to 2M connections",
+            "url": "https://scaling.example.io/websockets",
+            "author": "kwame",
+            "points": 309,
+            "num_comments": 76,
+            "created_at": "2026-01-18T13:12:44Z"
+          },
+          {
+            "objectID": "46193379",
+            "title": "Tiny Lisp in 300 lines of C",
+            "url": "https://github.com/example/tinylisp",
+            "author": "lispy",
+            "points": 88,
+            "num_comments": 23,
+            "created_at": "2026-01-18T09:01:57Z"
+          },
+          {
+            "objectID": "46192248",
+            "title": "Show HN: I built a terminal UI for Kubernetes events",
+            "url": "https://github.com/example/kevents",
+            "author": "ktui",
+            "points": 141,
+            "num_comments": 38,
+            "created_at": "2026-01-17T22:33:20Z"
+          },
+          {
+            "objectID": "46191105",
+            "title": "Fly.io-style edge deploys on a $5 VPS",
+            "url": "https://selfhost.example.com/edge",
+            "author": "frugalops",
+            "points": 264,
+            "num_comments": 112,
+            "created_at": "2026-01-17T16:47:09Z"
+          },
+          {
+            "objectID": "46190077",
+            "title": "Lumen Robotics (YC S25) is hiring a staff firmware engineer",
+            "url": "https://www.ycombinator.com/companies/lumen/jobs",
+            "author": "lumenrobotics",
+            "points": 105,
+            "num_comments": 0,
+            "created_at": "2026-01-17T15:00:00Z"
+          },
+          {
+            "objectID": "46189023",
+            "title": "Understanding the TCP BBRv3 congestion controller",
+            "url": "https://netdev.example.org/bbrv3",
+            "author": "packetpusher",
+            "points": 217,
+            "num_comments": 49,
+            "created_at": "2026-01-17T10:20:31Z"
+          },
+          {
+            "objectID": "46187890",
+            "title": "The case against microservices, revisited",
+            "url": "https://architecture.example.com/revisited",
+            "author": "monolith",
+            "points": 402,
+            "num_comments": 389,
+            "created_at": "2026-01-16T20:05:48Z"
+          },
+          {
+            "objectID": "46186712",
+            "title": "OpenBSD 7.9 released",
+            "url": "https://www.openbsd.org/79.html",
+            "author": "brynet_fan",
+            "points": 318,
+            "num_comments": 91,
+            "created_at": "2026-01-16T14:44:02Z"
+          },
+          {
+            "objectID": "46185655",
+            "title": "Ask HN: What's your homelab running in 2026?",
+            "author": "rackmount",
+            "points": 274,
+            "num_comments": 512,
+            "created_at": "2026-01-16T09:30:15Z"
+          },
+          {
+            "objectID": "46184590",
+            "title": "Deterministic simulation testing for databases",
+            "url": "https://dst.example.dev",
+            "author": "tigerfan",
+            "points": 356,
+            "num_comments": 84,
+            "created_at": "2026-01-15T18:18:18Z"
+          },
+          {
+            "objectID": "46183461",
+            "title": "A 4KB JPEG decoder",
+            "url": "https://tiny-jpeg.example.com",
+            "author": "demoscener",
+            "points": 77,
+            "num_comments": 15,
+            "created_at": "2026-01-15T12:00:42Z"
+          },
+          {
+            "objectID": "46182337",
+            "title": "How we cut our cloud bill by moving logs to object storage",
+            "url": "https://finops.example.com/logs",
+            "author": "billcutter",
+            "points": 199,
+            "num_comments": 103,
+            "created_at": "2026-01-15T07:42:26Z"
+          },
+          {
+            "objectID": "46181208",
+            "title": "JSON Schema 2026-01 draft released",
+            "url": "https://json-schema.org/blog",
+            "author": "schemer",
+            "points": 134,
+            "num_comments": 57,
+            "created_at": "2026-01-14T21:10:10Z"
+          },
+          {
+            "objectID": "46180174",
+            "title": "Show HN: Offline-first RSS reader with full-text search",
+            "url": "https://github.com/example/rss-offline",
+            "author": "feedme",
+            "points": 167,
+            "num_comments": 72,
+            "created_at": "2026-01-14T15:33:47Z"
+          },
+          {
+            "objectID": "46179045",
+            "title": "Nimbus (YC W24) is hiring SREs in Berlin",
+            "url": "https://nimbus.example.com/careers",
+            "author": "nimbusjobs",
+            "points": 101,
+            "num_comments": 0,
+            "created_at": "2026-01-14T15:00:00Z"
+          },
+          {
+            "objectID": "46177912",
+            "title": "Linux 6.19 merges sched_ext improvements",
+            "url": "https://lwn.net/Articles/",
+            "author": "lwnreader",
+            "points": 248,
+            "num_comments": 66,
+            "created_at": "2026-01-14T08:08:08Z"
+          },
+          {
+            "objectID": "46176803",
+            "title": "Why my side project failed (and the spreadsheet that proved it)",
+            "url": "https://indie.example.net/postmortem",
+            "author": "indiehacker",
+            "points": 63,
+            "num_comments": 44,
+            "created_at": "2026-01-13T19:19:19Z"
+          },
+          {
+            "objectID": "46175671",
+            "title": "The MCP spec explained with diagrams",
+            "url": "https://mcp-explained.example.dev",
+            "author": "protocolnerd",
+            "points": 289,
+            "num_comments": 95,
+            "created_at": "2026-01-13T13:45:00Z"
+          },
+          {
+            "objectID": "46174560",
+            "title": "Tell HN: Our status page was hosted on the region that went down",
+            "author": "oncall",
+            "points": 145,
+            "num_comments": 0,
+            "created_at": "2026-01-13T09:12:34Z"
+          }
+        ]
+      },
+      "position": {
+        "x": 80,
+        "y": 300
+      }
+    },
+    {
+      "id": "min-points",
+      "kind": "param",
+      "config": {
+        "name": "minPoints",
+        "type": "number",
+        "default": 100,
+        "description": "Minimum story points"
+      },
+      "position": {
+        "x": 80,
+        "y": 80
+      }
+    },
+    {
+      "id": "exclude-keyword",
+      "kind": "param",
+      "config": {
+        "name": "excludeKeyword",
+        "type": "string",
+        "default": "hiring",
+        "description": "Drop stories whose title contains this text (case-sensitive)"
+      },
+      "position": {
+        "x": 80,
+        "y": 520
+      }
+    },
+    {
+      "id": "signal-gate",
+      "kind": "filter",
+      "config": {
+        "combinator": "and",
+        "predicates": [
+          {
+            "field": "points",
+            "op": "gte",
+            "value": "{{minPoints}}"
+          },
+          {
+            "field": "title",
+            "op": "not_contains",
+            "value": "{{excludeKeyword}}"
+          },
+          {
+            "field": "url",
+            "op": "exists"
+          },
+          {
+            "field": "num_comments",
+            "op": "gt",
+            "value": 0
+          }
+        ]
+      },
+      "position": {
+        "x": 340,
+        "y": 300
+      }
+    },
+    {
+      "id": "engagement",
+      "kind": "transform",
+      "config": {
+        "operations": [
+          {
+            "op": "math",
+            "target": "engagement",
+            "expr": {
+              "op": "round",
+              "operands": [
+                {
+                  "kind": "expr",
+                  "expr": {
+                    "op": "add",
+                    "operands": [
+                      {
+                        "kind": "field",
+                        "path": "points"
+                      },
+                      {
+                        "kind": "expr",
+                        "expr": {
+                          "op": "mul",
+                          "operands": [
+                            {
+                              "kind": "field",
+                              "path": "num_comments"
+                            },
+                            {
+                              "kind": "literal",
+                              "value": 1.5
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "op": "math",
+            "target": "commentsPerPoint",
+            "expr": {
+              "op": "div",
+              "operands": [
+                {
+                  "kind": "expr",
+                  "expr": {
+                    "op": "round",
+                    "operands": [
+                      {
+                        "kind": "expr",
+                        "expr": {
+                          "op": "mul",
+                          "operands": [
+                            {
+                              "kind": "expr",
+                              "expr": {
+                                "op": "div",
+                                "operands": [
+                                  {
+                                    "kind": "field",
+                                    "path": "num_comments"
+                                  },
+                                  {
+                                    "kind": "field",
+                                    "path": "points"
+                                  }
+                                ]
+                              }
+                            },
+                            {
+                              "kind": "literal",
+                              "value": 100
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "kind": "literal",
+                  "value": 100
+                }
+              ]
+            }
+          },
+          {
+            "op": "template",
+            "target": "discussion",
+            "template": "https://news.ycombinator.com/item?id={{objectID}}"
+          },
+          {
+            "op": "lowercase",
+            "field": "author"
+          },
+          {
+            "op": "pick",
+            "fields": [
+              "objectID",
+              "title",
+              "url",
+              "discussion",
+              "author",
+              "points",
+              "num_comments",
+              "engagement",
+              "commentsPerPoint",
+              "created_at"
+            ]
+          }
+        ]
+      },
+      "position": {
+        "x": 600,
+        "y": 300
+      }
+    },
+    {
+      "id": "top-signal",
+      "kind": "sort",
+      "config": {
+        "field": "engagement",
+        "direction": "desc",
+        "limit": 10
+      },
+      "position": {
+        "x": 860,
+        "y": 300
+      }
+    },
+    {
+      "id": "front-page",
+      "kind": "output",
+      "config": {
+        "name": "hn-signal-alchemist",
+        "shape": "records"
+      },
+      "position": {
+        "x": 1120,
+        "y": 300
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1-stories-filter",
+      "source": "hn-stories",
+      "target": "signal-gate"
+    },
+    {
+      "id": "e2-points-filter",
+      "source": "min-points",
+      "target": "signal-gate"
+    },
+    {
+      "id": "e3-keyword-filter",
+      "source": "exclude-keyword",
+      "target": "signal-gate"
+    },
+    {
+      "id": "e4-filter-transform",
+      "source": "signal-gate",
+      "target": "engagement"
+    },
+    {
+      "id": "e5-transform-sort",
+      "source": "engagement",
+      "target": "top-signal"
+    },
+    {
+      "id": "e6-sort-output",
+      "source": "top-signal",
+      "target": "front-page"
+    }
+  ]
+}
