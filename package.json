@@ -10,7 +10,7 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "npm --workspace=@hexpipes/web run dev",
+    "dev": "npm run build:engine && npm --workspace=@hexpipes/web run dev",
     "build:engine": "npm --workspace=@hexpipes/engine run build",
     "build:mcp": "npm --workspace=@hexpipes/mcp-server run build",
     "build:web": "npm --workspace=@hexpipes/web run build",
@@ -18,7 +18,8 @@
     "test:engine": "npm --workspace=@hexpipes/engine run test",
     "test:pbt": "npm --workspace=@hexpipes/engine run test:pbt",
     "test:mcp": "npm --workspace=@hexpipes/mcp-server run test",
-    "test": "npm run test:engine && npm run test:mcp",
+    "test:web": "npm --workspace=@hexpipes/web run test",
+    "test": "npm run test:engine && npm run test:mcp && npm run test:web",
     "typecheck": "npm --workspace=@hexpipes/engine run typecheck && npm --workspace=@hexpipes/mcp-server run typecheck && npm --workspace=@hexpipes/web run typecheck",
     "mcp:start": "node packages/mcp-server/dist/index.js",
     "verify": "npm run build && npm run typecheck && npm run test"

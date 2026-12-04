@@ -7,6 +7,8 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    // Presets are read from packages/mcp-server/pipes, outside this app's root.
+    fs: { allow: ['../..'] },
   },
   build: {
     outDir: 'dist',
