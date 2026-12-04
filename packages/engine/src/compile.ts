@@ -1,6 +1,6 @@
 // Standalone MCP server codegen. Pure string templates: the same graph always
 // yields byte-identical files (no timestamps, no environment values).
-import type { CompileResult, CompiledMcpArtifact, JsonSchemaObject, ParamNode, PipeGraph } from "./types.js";
+import type { CompileResult, CompiledMcpArtifact, JsonSchemaObject, LiveGithubIssuesSource, ParamNode, PipeGraph, SourceNode } from "./types.js";
 import { compareStrings } from "./json.js";
 import { validateGraph } from "./validate.js";
 import { deriveInputSchema } from "./schema.js";
@@ -48,20 +48,26 @@ function mcpToolError(id, text) {
   return mcpResult(id, { content: [{ type: "text", text }], isError: true });
 }
 
-function mcpCallTool(id, params) {
+function mcpValidateCallRequest(params) {
   const request = mcpIsObject(params) ? params : {};
   if (request.name !== TOOL_NAME) {
-    return mcpToolError(id, "Unknown tool: " + String(request.name) + ". This server provides " + TOOL_NAME + ".");
+    return { ok: false, error: "Unknown tool: " + String(request.name) + ". This server provides " + TOOL_NAME + "." };
   }
-  const args = request.arguments === undefined || request.arguments === null ? {} : request.arguments;
-  if (!mcpIsObject(args)) return mcpToolError(id, "Tool arguments must be a JSON object.");
+  const args = request.arguments === undefined ? {} : request.arguments;
+  if (!mcpIsObject(args)) return { ok: false, error: "Tool arguments must be a JSON object." };
   const unknown = Object.keys(args)
     .filter((key) => !Object.prototype.hasOwnProperty.call(INPUT_SCHEMA.properties, key))
     .sort();
-  if (unknown.length > 0) return mcpToolError(id, "Unknown argument(s): " + unknown.join(", "));
+  if (unknown.length > 0) return { ok: false, error: "Unknown argument(s): " + unknown.join(", ") };
+  return { ok: true, args };
+}
+
+function mcpCallTool(id, params) {
+  const checked = mcpValidateCallRequest(params);
+  if (!checked.ok) return mcpToolError(id, checked.error);
   let result;
   try {
-    result = runPipe(GRAPH, args);
+    result = runPipe(GRAPH, checked.args);
   } catch (error) {
     return mcpToolError(id, "Pipe execution failed: " + (error instanceof Error ? error.message : String(error)));
   }
@@ -118,9 +124,299 @@ function resetMcpSession() {
   mcpInitialized = false;
 }`;
 
+// Node-only live GitHub refresh helper emitted ONLY for live-configured exports
+// (after PROTOCOL_END_MARKER, never included in browser-extracted session modules).
+const LIVE_GITHUB_STDIO_SOURCE = `const LIVE_FETCH_TIMEOUT_MS = 10000;
+const LIVE_MAX_BYTES = 2 * 1024 * 1024;
+const LIVE_REPO_SEG = /^[A-Za-z0-9_.-]+$/;
+const LIVE_TIER_5 = ["critical", "blocker", "p0", "sev1", "sev-1", "severity: critical", "urgent"];
+const LIVE_TIER_4 = ["security", "vulnerability", "regression", "crash", "p1", "severity: high", "high priority"];
+const LIVE_TIER_3 = ["bug", "defect", "performance", "perf"];
+const LIVE_TIER_2 = ["feature", "enhancement", "feat"];
+const LIVE_TAG_RULES = [
+  ["bug", /\\b(bug|defect|regression|crash)\\b|^p[0-5][-: ]|type:\\s*bug/i],
+  ["security", /\\b(security|vuln|vulnerability|cve)\\b/i],
+  ["perf", /\\b(perf|performance)\\b/i],
+  ["feature", /\\b(feat|feature|enhancement)\\b/i],
+];
+
+function liveDerivePriority(labels, comments) {
+  const has = (words) => labels.some((l) => words.some((w) => l.includes(w)));
+  const base = has(LIVE_TIER_5) ? 5 : has(LIVE_TIER_4) ? 4 : has(LIVE_TIER_3) ? 3 : has(LIVE_TIER_2) ? 2 : 1;
+  return Math.min(5, base + (comments >= 8 ? 1 : 0));
+}
+
+function liveStr(v) {
+  return typeof v === "string" ? v : null;
+}
+
+function liveNum(v) {
+  return typeof v === "number" && Number.isFinite(v) ? v : 0;
+}
+
+function liveNormalizeIssue(item, repo) {
+  const rawLabels = Array.isArray(item.labels) ? item.labels : [];
+  const baseLabels = rawLabels
+    .map((l) => (typeof l === "string" ? l : mcpIsObject(l) ? liveStr(l.name) : null))
+    .filter((l) => l !== null && l !== "")
+    .map((l) => l.toLowerCase());
+  const labelSet = new Set(baseLabels);
+  for (const label of baseLabels) {
+    for (const [canonical, pattern] of LIVE_TAG_RULES) {
+      if (pattern.test(label)) labelSet.add(canonical);
+    }
+  }
+  const labels = [...labelSet];
+  const comments = liveNum(item.comments);
+  const user = mcpIsObject(item.user) ? liveStr(item.user.login) : null;
+  const assignee = mcpIsObject(item.assignee) ? liveStr(item.assignee.login) : null;
+  const reactions = mcpIsObject(item.reactions) ? liveNum(item.reactions.total_count) : 0;
+  const author = user ?? "ghost";
+  return {
+    id: liveNum(item.id),
+    number: liveNum(item.number),
+    title: liveStr(item.title) ?? "",
+    state: liveStr(item.state) ?? "open",
+    labels,
+    priority: liveDerivePriority(labels, comments),
+    comments,
+    reactions,
+    user: { login: author },
+    author,
+    assignee,
+    team: null,
+    createdAt: liveStr(item.created_at) ?? "",
+    updatedAt: liveStr(item.updated_at) ?? "",
+    url: liveStr(item.html_url) ?? "",
+    repo,
+  };
+}
+
+function liveFormatThrottle(headers, status) {
+  const retryAfter = headers && typeof headers.get === "function" ? headers.get("retry-after") : null;
+  if (retryAfter && retryAfter.trim() !== "") {
+    const secs = Number(retryAfter);
+    const wait = Number.isFinite(secs) && secs >= 0 ? "retry after " + Math.ceil(secs) + " s" : "retry after " + retryAfter.trim();
+    return "Live refresh throttled by GitHub (HTTP " + status + "): " + wait + ". Set HEXPIPES_OFFLINE=1 to run the embedded snapshot.";
+  }
+  const resetRaw = headers && typeof headers.get === "function" ? headers.get("x-ratelimit-reset") : null;
+  const reset = resetRaw ? Number(resetRaw) : NaN;
+  if (Number.isFinite(reset) && reset > 0) {
+    return "Live refresh throttled by GitHub (HTTP " + status + "): rate limit resets at " + new Date(reset * 1000).toISOString() + ". Set HEXPIPES_OFFLINE=1 to run the embedded snapshot.";
+  }
+  return "Live refresh throttled by GitHub (HTTP " + status + ", anonymous limit 60 req/hr per IP). Set HEXPIPES_OFFLINE=1 to run the embedded snapshot.";
+}
+
+async function liveReadBoundedText(response, maxBytes) {
+  if (response.body && typeof response.body.getReader === "function") {
+    const reader = response.body.getReader();
+    const chunks = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const bytes = value instanceof Uint8Array ? value : new Uint8Array(value);
+        total += bytes.byteLength;
+        if (total > maxBytes) {
+          try { await reader.cancel(); } catch {}
+          return { ok: false, message: "Live refresh failed: GitHub response exceeded " + maxBytes + " byte limit." };
+        }
+        chunks.push(bytes);
+      }
+    } finally {
+      try { reader.releaseLock(); } catch {}
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      merged.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return { ok: true, text: new TextDecoder("utf-8").decode(merged) };
+  }
+  if (typeof response.text === "function") {
+    const text = await response.text();
+    if (Buffer.byteLength(text, "utf8") > maxBytes) {
+      return { ok: false, message: "Live refresh failed: GitHub response exceeded " + maxBytes + " byte limit." };
+    }
+    return { ok: true, text };
+  }
+  if (typeof response.json === "function") {
+    const data = await response.json();
+    const text = JSON.stringify(data);
+    if (Buffer.byteLength(text, "utf8") > maxBytes) {
+      return { ok: false, message: "Live refresh failed: GitHub response exceeded " + maxBytes + " byte limit." };
+    }
+    return { ok: true, text };
+  }
+  return { ok: false, message: "Live refresh failed: unreadable GitHub response body." };
+}
+
+async function liveFetchGithubIssues(live) {
+  const parts = typeof live.repo === "string" ? live.repo.split("/") : [];
+  if (
+    parts.length !== 2 ||
+    !LIVE_REPO_SEG.test(parts[0]) ||
+    !LIVE_REPO_SEG.test(parts[1]) ||
+    parts[0] === "." || parts[0] === ".." || parts[1] === "." || parts[1] === ".."
+  ) {
+    return { ok: false, message: "Live refresh failed: invalid GitHub repository slug." };
+  }
+  const url =
+    "https://api.github.com/repos/" +
+    encodeURIComponent(parts[0]) +
+    "/" +
+    encodeURIComponent(parts[1]) +
+    "/issues?state=open&sort=updated&direction=desc&per_page=100";
+  const limit = typeof live.limit === "number" && Number.isInteger(live.limit) && live.limit >= 1 && live.limit <= 100 ? live.limit : 30;
+  const controller = new AbortController();
+  let timedOut = false;
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+      reject(new Error("timeout"));
+    }, LIVE_FETCH_TIMEOUT_MS);
+  });
+  const exchange = (async () => {
+    const response = await fetch(url, {
+      method: "GET",
+      redirect: "error",
+      signal: controller.signal,
+      headers: {
+        Accept: "application/vnd.github+json",
+        "User-Agent": "hexpipes-mcp/1.0",
+      },
+    });
+    const cancelBody = () => {
+      try {
+        if (response.body && typeof response.body.cancel === "function") {
+          Promise.resolve(response.body.cancel()).catch(() => undefined);
+        }
+      } catch {}
+    };
+    if (response.status === 403 || response.status === 429) {
+      cancelBody();
+      return { ok: false, message: liveFormatThrottle(response.headers, response.status) };
+    }
+    if (response.status === 404) {
+      cancelBody();
+      return { ok: false, message: "Live refresh failed: GitHub repository " + live.repo + " not found (HTTP 404)." };
+    }
+    if (!response.ok) {
+      cancelBody();
+      return { ok: false, message: "Live refresh failed: GitHub returned HTTP " + response.status + " for " + live.repo + "." };
+    }
+    const read = await liveReadBoundedText(response, LIVE_MAX_BYTES);
+    if (!read.ok) return read;
+    let body;
+    try {
+      body = JSON.parse(read.text);
+    } catch {
+      return { ok: false, message: "Live refresh failed: GitHub returned malformed JSON for " + live.repo + "." };
+    }
+    if (!Array.isArray(body)) {
+      return { ok: false, message: "Live refresh failed: GitHub response for " + live.repo + " is not an array." };
+    }
+    const records = body
+      .filter(mcpIsObject)
+      .filter((item) => !("pull_request" in item && item.pull_request))
+      .map((item) => liveNormalizeIssue(item, live.repo))
+      .slice(0, limit);
+    return { ok: true, records, fetchedAt: new Date().toISOString() };
+  })();
+  exchange.catch(() => undefined);
+  try {
+    return await Promise.race([exchange, deadline]);
+  } catch (error) {
+    if (timedOut || controller.signal.aborted) {
+      return { ok: false, message: "Live refresh timed out after 10 s for " + live.repo + ". Set HEXPIPES_OFFLINE=1 to run the embedded snapshot." };
+    }
+    return { ok: false, message: "Live refresh failed for " + live.repo + ": " + (error instanceof Error ? error.message : String(error)) + ". Set HEXPIPES_OFFLINE=1 to run the embedded snapshot." };
+  } finally {
+    clearTimeout(timer);
+    if (!controller.signal.aborted) controller.abort();
+  }
+}
+
+async function mcpHandleStdioMessage(message) {
+  if (
+    !mcpIsObject(message) ||
+    message.jsonrpc !== "2.0" ||
+    !Object.prototype.hasOwnProperty.call(message, "id") ||
+    !mcpIsValidId(message.id) ||
+    message.method !== "tools/call" ||
+    process.env.HEXPIPES_OFFLINE === "1"
+  ) {
+    return handleMcpMessage(message);
+  }
+  const liveNode = GRAPH.nodes.find((n) => n.kind === "source" && mcpIsObject(n.config) && mcpIsObject(n.config.live) && n.config.live.kind === "github-issues");
+  if (!liveNode) return handleMcpMessage(message);
+
+  // Pure request & parameter validation before any network egress.
+  const checked = mcpValidateCallRequest(message.params);
+  if (!checked.ok) return mcpToolError(message.id, checked.error);
+  const precheck = runPipe(GRAPH, checked.args);
+  if (precheck.errors.length > 0) {
+    return mcpToolError(message.id, precheck.errors.map((e) => e.code + ": " + e.message).join("\\n"));
+  }
+
+  const live = liveNode.config.live;
+  const refreshed = await liveFetchGithubIssues(live);
+  if (!refreshed.ok) return mcpToolError(message.id, refreshed.message);
+
+  // Build an immutable call-local graph with the refreshed records.
+  const liveGraph = {
+    ...GRAPH,
+    nodes: GRAPH.nodes.map((node) => {
+      if (node.id === liveNode.id) {
+        return { ...node, config: { ...node.config, records: refreshed.records } };
+      }
+      if (node.kind === "output" && mcpIsObject(node.config) && mcpIsObject(node.config.metadata) && Object.prototype.hasOwnProperty.call(node.config.metadata, "repository")) {
+        return { ...node, config: { ...node.config, metadata: { ...node.config.metadata, repository: live.repo } } };
+      }
+      return node;
+    }),
+  };
+
+  let result;
+  try {
+    result = runPipe(liveGraph, checked.args);
+  } catch (error) {
+    return mcpToolError(message.id, "Pipe execution failed: " + (error instanceof Error ? error.message : String(error)));
+  }
+  if (result.errors.length > 0) {
+    return mcpToolError(message.id, result.errors.map((e) => e.code + ": " + e.message).join("\\n"));
+  }
+  const provenance = {
+    mode: "live",
+    provider: "github-issues",
+    repository: live.repo,
+    fetchedAt: refreshed.fetchedAt,
+    candidateCount: refreshed.records.length,
+    scope: "triage of the latest open issues on the first API page (pull requests excluded)",
+  };
+  return mcpResult(message.id, {
+    content: [
+      { type: "text", text: JSON.stringify(result.output) },
+      { type: "text", text: JSON.stringify(provenance) },
+    ],
+  });
+}
+`;
+
 // Node-only stdio transport and entry guard, emitted after the PROTOCOL block.
-// It feeds each stdin line to the same handleMcpMessage.
-const STDIO_SOURCE = `function mcpStartStdio(createInterface) {
+// Snapshot exports call sync handleMcpMessage; live exports call async mcpHandleStdioMessage.
+function renderStdioSource(hasLive: boolean): string {
+  const dispatch = hasLive ? "await mcpHandleStdioMessage(message)" : "handleMcpMessage(message)";
+  const readySuffix = hasLive
+    ? ' + (process.env.HEXPIPES_OFFLINE === "1" ? " [offline snapshot]" : " [live refresh]")'
+    : "";
+  return (
+    (hasLive ? LIVE_GITHUB_STDIO_SOURCE + "\n" : "") +
+`function mcpStartStdio(createInterface) {
   const send = (message) => {
     process.stdout.write(JSON.stringify(message) + "\\n");
   };
@@ -129,27 +425,30 @@ const STDIO_SOURCE = `function mcpStartStdio(createInterface) {
   };
   process.on("uncaughtException", (error) => log(error instanceof Error && error.stack ? error.stack : String(error)));
   const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
+  let queue = Promise.resolve();
   rl.on("line", (rawLine) => {
-    const line = rawLine.replace(/^\\uFEFF/, "");
-    if (line.trim() === "") return;
-    let message;
-    try {
-      message = JSON.parse(line);
-    } catch {
-      send(mcpError(null, -32700, "Parse error"));
-      return;
-    }
-    let response;
-    try {
-      response = handleMcpMessage(message);
-    } catch (error) {
-      log(error instanceof Error && error.stack ? error.stack : String(error));
-      const id = mcpIsObject(message) && mcpIsValidId(message.id) ? message.id : null;
-      response = mcpError(id, -32603, "Internal error");
-    }
-    if (response) send(response);
+    queue = queue.then(async () => {
+      const line = rawLine.replace(/^\\uFEFF/, "");
+      if (line.trim() === "") return;
+      let message;
+      try {
+        message = JSON.parse(line);
+      } catch {
+        send(mcpError(null, -32700, "Parse error"));
+        return;
+      }
+      let response;
+      try {
+        response = ${dispatch};
+      } catch (error) {
+        log(error instanceof Error && error.stack ? error.stack : String(error));
+        const id = mcpIsObject(message) && mcpIsValidId(message.id) ? message.id : null;
+        response = mcpError(id, -32603, "Internal error");
+      }
+      if (response) send(response);
+    });
   });
-  log(GRAPH.id + " MCP server ready on stdio (tool: " + TOOL_NAME + ")");
+  log(GRAPH.id + " MCP server ready on stdio (tool: " + TOOL_NAME + ")"${readySuffix});
 }
 
 export { runPipe, GRAPH, TOOL_NAME, INPUT_SCHEMA, handleMcpMessage, resetMcpSession };
@@ -173,7 +472,14 @@ if (typeof process !== "undefined" && process.versions?.node && process.argv?.[1
     mcpStartStdio(createInterface);
   }
 }
-`;
+`
+  );
+}
+
+function liveSourceOf(graph: PipeGraph): LiveGithubIssuesSource | undefined {
+  const found = graph.nodes.find((n): n is SourceNode => n.kind === "source" && n.config.live !== undefined);
+  return found?.config.live;
+}
 
 function escapeTableCell(text: string): string {
   return text.replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
@@ -200,6 +506,7 @@ export function jsonToJsLiteral(jsonText: string): string {
 
 function renderStandaloneServer(graph: PipeGraph, toolName: string, inputSchema: JsonSchemaObject): string {
   const fileName = graph.id + "-mcp.mjs";
+  const hasLive = liveSourceOf(graph) !== undefined;
   return [
     "#!/usr/bin/env node",
     "// " + fileName + ": standalone MCP server generated by @hexpipes/engine from pipe \"" + graph.id + "\".",
@@ -216,12 +523,13 @@ function renderStandaloneServer(graph: PipeGraph, toolName: string, inputSchema:
     "const INPUT_SCHEMA = " + jsonToJsLiteral(JSON.stringify(inputSchema, null, 2)) + ";",
     PROTOCOL_SOURCE,
     PROTOCOL_END_MARKER,
-    STDIO_SOURCE,
+    renderStdioSource(hasLive),
   ].join("\n");
 }
 
 function renderPowerMd(graph: PipeGraph, toolName: string, snippet: string): string {
   const params = paramNodes(graph);
+  const live = liveSourceOf(graph);
   const lines: string[] = [
     "---",
     "name: " + JSON.stringify(graph.id),
@@ -234,7 +542,9 @@ function renderPowerMd(graph: PipeGraph, toolName: string, snippet: string): str
     "",
     graph.description,
     "",
-    "This Power runs the HEXPIPES pipe `" + graph.id + "` as a deterministic MCP tool. The same arguments always return the same output, identical to the HEXPIPES Studio preview.",
+    live
+      ? "This Power runs the HEXPIPES pipe `" + graph.id + "` as an MCP tool with live GitHub refresh (`" + live.repo + "`, up to " + String(live.limit ?? 30) + " latest open issues on the first API page, pull requests excluded). Set `HEXPIPES_OFFLINE=1` to run the embedded snapshot deterministically."
+      : "This Power runs the HEXPIPES pipe `" + graph.id + "` as a deterministic MCP tool. The same arguments always return the same output, identical to the HEXPIPES Studio preview.",
     "",
     "## Tool",
     "",

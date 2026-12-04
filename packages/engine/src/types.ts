@@ -47,9 +47,17 @@ export const PARAM_TYPES = ["string", "number", "boolean"] as const;
 export type ParamType = (typeof PARAM_TYPES)[number];
 export type ParamValue = string | number | boolean;
 
+export type LiveGithubIssuesSource = {
+  kind: "github-issues";
+  /** Literal `owner/repo` (two validated segments; no templates or URLs). */
+  repo: string;
+  /** Max non-PR open issues kept from the first API page (1-100, default 30). */
+  limit?: number;
+};
+
 export type SourceNode = NodeBase & {
   kind: "source";
-  config: { records: Record[] };
+  config: { records: Record[]; live?: LiveGithubIssuesSource };
 };
 
 export type ParamNode = NodeBase & {
@@ -153,10 +161,11 @@ export type DedupeNode = NodeBase & {
 };
 
 export type SortDirection = "asc" | "desc";
+export type SortSlice = "head" | "tail";
 
 export type SortNode = NodeBase & {
   kind: "sort";
-  config: { field: string; direction: SortDirection; limit?: number };
+  config: { field: string; direction: SortDirection; limit?: number; slice?: SortSlice };
 };
 
 export const AGG_KINDS = [

@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 import {
   compareOutputs,
@@ -338,6 +339,186 @@ describe("standalone server over stdio", () => {
     const text = ((replies[3]?.result as { content: { text: string }[] }).content[0] as { text: string }).text;
     expect(JSON.parse(text)).toEqual(executePipe(triageGraph(), { limit: 2 }).output);
   }, 20000);
+});
+
+describe("live GitHub refresh standalone server over stdio", () => {
+  const dir = mkdtempSync(join(tmpdir(), "hexpipes live #"));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  function liveGithubGraph(repo = "acme/relay", limit = 30): PipeGraph {
+    return {
+      version: 1,
+      id: "github-live-triage",
+      name: "GitHub Live Triage",
+      description: "Live GitHub issue triage.",
+      nodes: [
+        { id: "label", kind: "param", config: { name: "label", type: "string", default: "bug", description: "Label", enum: ["bug", "security"] } },
+        {
+          id: "issues",
+          kind: "source",
+          config: {
+            records: [{ number: 1, title: "Snapshot issue", labels: ["bug"], priority: 3, comments: 0 }],
+            live: { kind: "github-issues", repo, limit },
+          },
+        },
+        {
+          id: "filter",
+          kind: "filter",
+          config: { combinator: "and", predicates: [{ field: "labels", op: "contains", value: "{{label}}" }] },
+        },
+        { id: "out", kind: "output", config: { name: "report", shape: "summary", metadata: { repository: "snapshot/repo" } } },
+      ],
+      edges: [
+        { id: "e1", source: "issues", target: "filter" },
+        { id: "e2", source: "label", target: "filter" },
+        { id: "e3", source: "filter", target: "out" },
+      ],
+    };
+  }
+
+  it("validates live config strictly, survives serialization, and keeps browser session extraction pure", async () => {
+    const graph = liveGithubGraph("acme/relay", 25);
+    const serialized = serializePipe(graph);
+    expect(serialized).toContain('"kind": "github-issues"');
+    expect(serialized).toContain('"repo": "acme/relay"');
+
+    const badRepo = liveGithubGraph("../evil");
+    expect(compileStandaloneMcpServer(badRepo).ok).toBe(false);
+    const badTemplate = liveGithubGraph("{{repo}}");
+    expect(compileStandaloneMcpServer(badTemplate).ok).toBe(false);
+    const badLimit = liveGithubGraph("acme/relay", 0);
+    expect(compileStandaloneMcpServer(badLimit).ok).toBe(false);
+    const twoLive: PipeGraph = {
+      ...graph,
+      nodes: [
+        ...graph.nodes,
+        { id: "issues2", kind: "source", config: { records: [], live: { kind: "github-issues", repo: "acme/other" } } },
+      ],
+    };
+    expect(compileStandaloneMcpServer(twoLive).ok).toBe(false);
+
+    const artifact = compile(graph);
+    expect(artifact.files.powerMd.contents).toContain("HEXPIPES_OFFLINE=1");
+    // Browser-extracted session module must stay 100% browser-safe and snapshot-parity verified.
+    const sessionText = extractMcpSessionModule(artifact.files.standaloneServer.contents);
+    expect(sessionText).not.toMatch(/\bfetch\s*\(/);
+    expect(sessionText).not.toMatch(/\bprocess\b/);
+    const sessionMod = await importSource<ServerModule>(sessionText);
+    const call = sessionMod.handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "github_live_triage", arguments: { label: "bug" } } });
+    const text = ((call?.result as { content: { text: string }[] }).content[0] as { text: string }).text;
+    expect(JSON.parse(text)).toEqual(executePipe(graph, { label: "bug" }).output);
+  });
+
+  it("refreshes live on repeat stdio calls (A then B), fails visibly on 429, and makes zero fetches on offline/invalid calls", async () => {
+    const graph = liveGithubGraph("acme/relay", 10);
+    const artifact = compile(graph);
+    const serverFile = join(dir, artifact.files.standaloneServer.name);
+    writeFileSync(serverFile, artifact.files.standaloneServer.contents, "utf8");
+
+    const fetchLogFile = join(dir, "fetch-log.json");
+    const mockHookFile = join(dir, "mock-fetch.mjs");
+    writeFileSync(
+      mockHookFile,
+      `import { writeFileSync } from "node:fs";
+const logPath = ${JSON.stringify(fetchLogFile)};
+const calls = [];
+const replies = [
+  {
+    status: 200,
+    headers: new Headers({ "content-type": "application/json" }),
+    body: JSON.stringify([
+      { id: 101, number: 101, title: "Call A live bug", state: "open", labels: [{ name: "bug" }], comments: 2, user: { login: "alice" }, created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-04T01:00:00Z", html_url: "https://github.com/acme/relay/issues/101" },
+      { id: 102, number: 102, title: "PR must be dropped", state: "open", labels: [{ name: "bug" }], comments: 9, pull_request: { url: "https://api.github.com/repos/acme/relay/pulls/102" } }
+    ]),
+  },
+  {
+    status: 200,
+    headers: new Headers({ "content-type": "application/json" }),
+    body: JSON.stringify([
+      { id: 202, number: 202, title: "Call B newer bug", state: "open", labels: [{ name: "type: bug" }], comments: 5, user: { login: "bob" }, created_at: "2026-12-04T02:00:00Z", updated_at: "2026-12-04T03:00:00Z", html_url: "https://github.com/acme/relay/issues/202" }
+    ]),
+  },
+  {
+    status: 429,
+    headers: new Headers({ "retry-after": "45" }),
+    body: JSON.stringify({ message: "API rate limit exceeded" }),
+  },
+];
+let idx = 0;
+globalThis.fetch = async (url, init) => {
+  calls.push({ url: String(url), redirect: init?.redirect, method: init?.method });
+  writeFileSync(logPath, JSON.stringify(calls), "utf8");
+  const next = replies[idx++] ?? replies[replies.length - 1];
+  return new Response(next.body, { status: next.status, headers: next.headers });
+};
+`,
+      "utf8",
+    );
+
+    const runChild = async (lines: string[], extraEnv: { [k: string]: string } = {}) => {
+      writeFileSync(fetchLogFile, "[]", "utf8");
+      const child = spawn(process.execPath, ["--import", pathToFileURL(mockHookFile).href, serverFile], {
+        stdio: ["pipe", "pipe", "pipe"],
+        env: { ...process.env, ...extraEnv },
+      });
+      let stdout = "";
+      let stderr = "";
+      child.stdout.on("data", (chunk: Buffer) => (stdout += chunk.toString("utf8")));
+      child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString("utf8")));
+      child.stdin.end(lines.join("\n") + "\n");
+      const code = await new Promise<number | null>((resolve) => child.on("close", resolve));
+      const fetches = JSON.parse(readFileSync(fetchLogFile, "utf8")) as { url: string; redirect?: string; method?: string }[];
+      const replies = stdout
+        .trim()
+        .split("\n")
+        .filter(Boolean)
+        .map((l) => JSON.parse(l) as { id: Json; result?: { content: { text: string }[]; isError?: boolean }; error?: { code: number } });
+      return { code, replies, stderr, fetches };
+    };
+
+    // 1. Live mode: discovery & invalid calls make 0 fetches; call A then call B refresh in same process; call 3 surfaces 429.
+    const liveRun = await runChild([
+      JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25" } }),
+      JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
+      JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "wrong_tool", arguments: {} } }),
+      JSON.stringify({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "github_live_triage", arguments: { label: "invalid-enum" } } }),
+      JSON.stringify({ jsonrpc: "2.0", id: 41, method: "tools/call", params: { name: "github_live_triage", arguments: null } }),
+      JSON.stringify({ jsonrpc: "2.0", id: 5, method: "tools/call", params: { name: "github_live_triage", arguments: { label: "bug" } } }),
+      JSON.stringify({ jsonrpc: "2.0", id: 6, method: "tools/call", params: { name: "github_live_triage", arguments: { label: "bug" } } }),
+      JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "github_live_triage", arguments: { label: "bug" } } }),
+    ]);
+    expect(liveRun.code).toBe(0);
+    expect(liveRun.fetches).toHaveLength(3);
+    expect(liveRun.fetches.every((f) => f.url === "https://api.github.com/repos/acme/relay/issues?state=open&sort=updated&direction=desc&per_page=100")).toBe(true);
+    expect(liveRun.fetches.every((f) => f.redirect === "error")).toBe(true);
+    // Invalid calls (including explicit arguments: null) errored before fetching.
+    expect(liveRun.replies[2]?.result?.isError).toBe(true);
+    expect(liveRun.replies[3]?.result?.isError).toBe(true);
+    expect(liveRun.replies[4]?.result?.isError).toBe(true);
+    // Call A returned #101 (PR #102 excluded) + provenance content[1].
+    const outA = JSON.parse(liveRun.replies[5]?.result?.content[0]?.text ?? "{}") as { records: { number: number; title: string }[]; summary: { repository: string } };
+    const provA = JSON.parse(liveRun.replies[5]?.result?.content[1]?.text ?? "{}") as { mode: string; repository: string; candidateCount: number };
+    expect(outA.records.map((r) => r.number)).toEqual([101]);
+    expect(outA.summary.repository).toBe("acme/relay");
+    expect(provA).toMatchObject({ mode: "live", repository: "acme/relay", candidateCount: 1 });
+    // Call B with identical args in the same process returned newer #202.
+    const outB = JSON.parse(liveRun.replies[6]?.result?.content[0]?.text ?? "{}") as { records: { number: number; title: string }[] };
+    expect(outB.records.map((r) => r.number)).toEqual([202]);
+    // Call 3 (429 rate limit) failed visibly with retry-after & HEXPIPES_OFFLINE=1 hint.
+    expect(liveRun.replies[7]?.result?.isError).toBe(true);
+    expect(liveRun.replies[7]?.result?.content[0]?.text).toContain("45 s");
+    expect(liveRun.replies[7]?.result?.content[0]?.text).toContain("HEXPIPES_OFFLINE=1");
+
+    // 2. Forced-offline mode (HEXPIPES_OFFLINE=1): zero fetches and exact embedded snapshot output.
+    const offlineRun = await runChild(
+      [JSON.stringify({ jsonrpc: "2.0", id: 10, method: "tools/call", params: { name: "github_live_triage", arguments: { label: "bug" } } })],
+      { HEXPIPES_OFFLINE: "1" },
+    );
+    expect(offlineRun.code).toBe(0);
+    expect(offlineRun.fetches).toHaveLength(0);
+    expect(offlineRun.replies[0]?.result?.content).toHaveLength(1);
+    expect(JSON.parse(offlineRun.replies[0]?.result?.content[0]?.text ?? "{}")).toEqual(executePipe(graph, { label: "bug" }).output);
+  }, 25000);
 });
 
 describe("embedded data with a __proto__ key (PBT Property 11 regression)", () => {

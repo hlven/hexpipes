@@ -165,11 +165,42 @@ function cfgSort(config: { [key: string]: unknown }, allowRefs: boolean): CfgChe
     cfgPath(config.field, "config.field") ??
     cfgOneOf(config.direction, ["asc", "desc"], "config.direction", allowRefs);
   if (problem) return problem;
+  if (config.slice !== undefined) {
+    const sliceProblem = cfgOneOf(config.slice, ["head", "tail"], "config.slice", allowRefs);
+    if (sliceProblem) return sliceProblem;
+  }
   const limit = config.limit;
   if (limit === undefined || cfgIsRef(limit, allowRefs)) return null;
   return typeof limit === "number" && Number.isInteger(limit) && limit >= 0
     ? null
     : "config.limit must be a non-negative integer";
+}
+
+const LIVE_REPO_SEGMENT = /^[A-Za-z0-9_.-]+$/;
+
+function cfgLiveSource(live: unknown): CfgCheck {
+  if (live === undefined) return null;
+  if (!isPlainObject(live)) return "config.live must be an object";
+  if (live.kind !== "github-issues") return 'config.live.kind must be "github-issues"';
+  if (typeof live.repo !== "string") return "config.live.repo must be an owner/repo string";
+  const parts = live.repo.split("/");
+  if (
+    parts.length !== 2 ||
+    !LIVE_REPO_SEGMENT.test(parts[0] as string) ||
+    !LIVE_REPO_SEGMENT.test(parts[1] as string) ||
+    parts[0] === "." ||
+    parts[0] === ".." ||
+    parts[1] === "." ||
+    parts[1] === ".."
+  ) {
+    return "config.live.repo must be a literal owner/repo slug";
+  }
+  if (live.limit !== undefined) {
+    if (typeof live.limit !== "number" || !Number.isInteger(live.limit) || live.limit < 1 || live.limit > 100) {
+      return "config.live.limit must be an integer between 1 and 100";
+    }
+  }
+  return null;
 }
 
 function cfgGroup(config: { [key: string]: unknown }, allowRefs: boolean): CfgCheck {
@@ -210,7 +241,7 @@ export function checkNodeConfig(node: PipeNode, allowRefs: boolean): string | nu
       for (let i = 0; i < records.length; i++) {
         if (!isPlainObject(records[i])) return "config.records[" + i + "] must be a JSON object";
       }
-      return null;
+      return cfgLiveSource(config.live);
     }
     case "param":
       return cfgParam(config);

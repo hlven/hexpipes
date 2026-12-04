@@ -21,5 +21,9 @@ export function sortRecords(records: RecordStream, config: SortNode["config"]): 
     return order !== 0 ? order : a.index - b.index;
   });
   const sorted = decorated.map((entry) => entry.record as Record);
-  return config.limit === undefined ? sorted : sorted.slice(0, config.limit);
+  if (config.limit === undefined) return sorted;
+  if (config.slice === "tail") {
+    return config.limit === 0 ? [] : sorted.slice(-config.limit);
+  }
+  return sorted.slice(0, config.limit);
 }

@@ -161,6 +161,17 @@ export function validateGraph(graph: PipeGraph): ValidationError[] {
   }
   const checked = uniqueNodes.filter((n) => configOk.has(n.id));
 
+  // Single live source limit (one live refresh source per exported pipe).
+  const liveSources = checked.filter((n) => n.kind === "source" && n.config.live !== undefined);
+  for (let i = 1; i < liveSources.length; i++) {
+    const extra = liveSources[i] as PipeNode;
+    errors.push({
+      code: "INVALID_CONFIG",
+      message: "Node \"" + extra.id + "\": at most one source node may configure live refresh",
+      nodeId: extra.id,
+    });
+  }
+
   // DUPLICATE_PARAM_NAME
   const paramNames = new Map<string, string[]>();
   for (const node of checked) {

@@ -708,9 +708,7 @@ export function importYahooPipe(input: string | unknown, options: YahooImportOpt
       if (parsed !== undefined && Number.isInteger(parsed) && parsed >= 0) limit = parsed;
       else warnings.push(label + ": count " + JSON.stringify(confText(module.conf.count) ?? null) + " is not a non-negative integer; no limit applied");
     }
-    if (module.type === "tail") {
-      warnings.push(label + ": Yahoo! Pipes tail kept the last items; HEXPIPES limits to the first items of the stream");
-    }
+    const isTail = module.type === "tail";
     const ins = recordLinks.filter((l) => l.target === module.yid);
     const upstream = ins.length === 1 ? nodes.get((ins[0] as YahooLink).source) : undefined;
     const upstreamYid = ins.length === 1 ? (ins[0] as YahooLink).source : "";
@@ -718,9 +716,13 @@ export function importYahooPipe(input: string | unknown, options: YahooImportOpt
       upstream !== undefined &&
       upstream.kind === "sort" &&
       upstream.config.limit === undefined &&
+      upstream.config.slice === undefined &&
       recordLinks.filter((l) => l.source === upstreamYid).length === 1;
     if (foldable && upstream.kind === "sort") {
-      if (limit !== undefined) (upstream.config as SortNode["config"]).limit = limit as unknown as number;
+      if (limit !== undefined) {
+        (upstream.config as SortNode["config"]).limit = limit as unknown as number;
+        if (isTail) (upstream.config as SortNode["config"]).slice = "tail";
+      }
       recordLinks = recordLinks
         .filter((l) => l.target !== module.yid)
         .map((l) => (l.source === module.yid ? { ...l, source: upstreamYid } : l));
@@ -729,9 +731,18 @@ export function importYahooPipe(input: string | unknown, options: YahooImportOpt
       continue;
     }
     const config: SortNode["config"] = { field: TRUNCATE_ORDER_FIELD, direction: "asc" };
-    if (limit !== undefined) config.limit = limit as unknown as number;
+    if (limit !== undefined) {
+      config.limit = limit as unknown as number;
+      if (isTail) config.slice = "tail";
+    }
     nodes.set(module.yid, { id: nodeIdFor(module), kind: "sort", config });
-    warnings.push(label + " has no upstream sort to fold into; it became a sort node on \"" + TRUNCATE_ORDER_FIELD + "\", which keeps input order");
+    warnings.push(
+      label +
+        " has no upstream sort to fold into; it became a sort node on \"" +
+        TRUNCATE_ORDER_FIELD +
+        "\", keeping incoming order" +
+        (isTail ? " and taking the last items" : ""),
+    );
   }
 
   // --- Output metadata (sourceUrls is complete now).

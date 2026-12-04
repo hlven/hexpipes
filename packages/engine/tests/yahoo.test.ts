@@ -372,8 +372,62 @@ describe("importYahooPipe: module translations", () => {
     expect(titles({})).toEqual(STORIES.slice(0, 2).map((r) => r.title));
     expect(titles({ howMany: 4 })).toEqual(STORIES.slice(0, 4).map((r) => r.title));
 
-    const tail = imported(chain([{ type: "tail", id: "sw-3", conf: { count: conf("5") } }]));
-    expect(tail.report.warnings.some((w) => w.includes("tail kept the last items"))).toBe(true);
+    const tail2 = imported(chain([{ type: "tail", id: "sw-3", conf: { count: conf("2") } }]), { seedRecords: STORIES });
+    expect(tail2.validationErrors).toEqual([]);
+    expect(nodeOf(tail2, "sw-3")).toMatchObject({ kind: "sort", config: { limit: 2, slice: "tail" } });
+    expect((executePipe(tail2.graph).output as { records: Record[] }).records.map((r) => r.title)).toEqual(
+      STORIES.slice(-2).map((r) => r.title),
+    );
+
+    const tail0 = imported(chain([{ type: "tail", id: "sw-3", conf: { count: conf("0") } }]), { seedRecords: STORIES });
+    expect((executePipe(tail0.graph).output as { records: Record[] }).records).toEqual([]);
+
+    const tailAll = imported(chain([{ type: "tail", id: "sw-3", conf: { count: conf("99") } }]), { seedRecords: STORIES });
+    expect((executePipe(tailAll.graph).output as { records: Record[] }).records.map((r) => r.title)).toEqual(
+      STORIES.map((r) => r.title),
+    );
+
+    const sortedTail = imported(
+      chain([
+        { type: "sort", id: "sw-2", conf: { KEY: [{ field: conf("item.points"), dir: conf("DESC") }] } },
+        { type: "tail", id: "sw-3", conf: { count: conf("2") } },
+      ]),
+      { seedRecords: STORIES },
+    );
+    expect(nodeOf(sortedTail, "sw-2").config).toEqual({ field: "points", direction: "desc", limit: 2, slice: "tail" });
+    const descPoints = STORIES.map((s) => s.points as number).sort((a, b) => b - a);
+    expect((executePipe(sortedTail.graph).output as { records: Record[] }).records.map((r) => r.points)).toEqual(descPoints.slice(-2));
+  });
+
+  it("imports a real-structure fetch -> filter -> sort -> output pipe with zero warnings when seeded", () => {
+    const working = {
+      modules: [
+        { type: "fetch", id: "sw-1", conf: { URL: [{ type: "url", value: "http://example.com/feed.xml" }] } },
+        {
+          type: "filter",
+          id: "sw-2",
+          conf: {
+            MODE: conf("permit"),
+            COMBINE: conf("and"),
+            RULE: [{ field: conf("item.points"), op: conf("greaterorequal"), value: conf("200") }],
+          },
+        },
+        { type: "sort", id: "sw-3", conf: { KEY: [{ field: conf("item.points"), dir: conf("DESC") }] } },
+        outputModule,
+      ],
+      wires: [
+        wire("_w1", "sw-1", "sw-2"),
+        wire("_w2", "sw-2", "sw-3"),
+        wire("_w3", "sw-3", "_OUTPUT"),
+      ],
+    };
+    const result = imported(working, { seedRecords: STORIES });
+    expect(result.validationErrors).toEqual([]);
+    expect(result.report.warnings).toEqual([]);
+    const expectedPoints = STORIES.map((s) => s.points as number)
+      .filter((p) => p >= 200)
+      .sort((a, b) => b - a);
+    expect((executePipe(result.graph).output as { records: Record[] }).records.map((r) => r.points)).toEqual(expectedPoints);
   });
 
   it("maps rename and copy rules to a transform", () => {

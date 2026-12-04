@@ -17,6 +17,7 @@ export type {
   Json,
   JsonSchemaObject,
   JsonSchemaProperty,
+  LiveGithubIssuesSource,
   MathExpr,
   MathOp,
   MathOperand,
@@ -39,6 +40,7 @@ export type {
   SerializeError,
   SortDirection,
   SortNode,
+  SortSlice,
   SourceNode,
   TransformNode,
   TransformOp,
@@ -86,3 +88,12 @@ export {
 export { compareOutputs, extractMcpSessionModule, extractRunnerModule, parityCheck } from "./parity.js";
 export { CLASSIC_2008_YAHOO_PIPE_JSON, importYahooPipe, isYahooPipeJson } from "./yahoo.js";
 export type { YahooImportErrorCode, YahooImportOptions, YahooImportReport, YahooImportResult } from "./yahoo.js";
+export {
+  DEFAULT_GITHUB_LIVE_LIMIT,
+  MAX_GITHUB_LIVE_LIMIT,
+  deriveGithubIssuePriority,
+  githubIssuesApiUrl,
+  isValidGithubRepo,
+  normalizeGithubIssue,
+  normalizeGithubIssuesResponse,
+} from "./github.js";
