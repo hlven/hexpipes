@@ -84,3 +84,5 @@ export {
   toolNameFor,
 } from "./compile.js";
 export { compareOutputs, extractMcpSessionModule, extractRunnerModule, parityCheck } from "./parity.js";
+export { CLASSIC_2008_YAHOO_PIPE_JSON, importYahooPipe, isYahooPipeJson } from "./yahoo.js";
+export type { YahooImportErrorCode, YahooImportOptions, YahooImportReport, YahooImportResult } from "./yahoo.js";

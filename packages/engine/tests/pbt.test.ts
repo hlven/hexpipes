@@ -19,6 +19,7 @@ import {
   formatCycleMessage,
   getFieldPath,
   groupRecords,
+  importYahooPipe,
   kahnSort,
   runPipe,
   serializePipe,
@@ -698,4 +699,59 @@ describe("fast-check properties (Feature: hexpipes-core)", () => {
       );
     },
   );
+});
+
+describe("fast-check properties (Feature: yahoo-pipes-importer)", () => {
+  const word = fc.constantFrom("git", "Git", "svn", "hiring", "a", "");
+  const genStory = fc.record({ title: fc.array(word, { maxLength: 3 }).map((w) => w.join(" ")), points: fc.integer({ min: 0, max: 20 }) });
+  const text = (value: string) => ({ type: "text", value });
+  const genRule = fc.oneof(
+    fc.record({
+      field: fc.constant(text("item.title")),
+      op: fc.constantFrom("contains", "doesnotcontain", "is", "isnot", "matches").map(text),
+      value: word.map(text),
+    }),
+    fc.record({
+      field: fc.constant(text("item.points")),
+      op: fc.constantFrom("greater", "greaterorequal", "less", "lessorequal", "is", "isnot").map(text),
+      value: fc.integer({ min: 0, max: 20 }).map((n) => text(String(n))),
+    }),
+  );
+  const pipeFor = (mode: string, combine: string, rules: unknown[]) => ({
+    modules: [
+      { type: "fetch", id: "sw-1", conf: { URL: text("http://example.com/rss") } },
+      { type: "filter", id: "sw-2", conf: { MODE: text(mode), COMBINE: text(combine), RULE: rules } },
+      { type: "output", id: "_OUTPUT", conf: {} },
+    ],
+    wires: [
+      { id: "_w1", src: { id: "_OUTPUT", moduleid: "sw-1" }, tgt: { id: "_INPUT", moduleid: "sw-2" } },
+      { id: "_w2", src: { id: "_OUTPUT", moduleid: "sw-2" }, tgt: { id: "_INPUT", moduleid: "_OUTPUT" } },
+    ],
+  });
+
+  it("Property 12: Yahoo! Pipes block mode (De Morgan) keeps exactly the records permit mode drops; import is deterministic", () => {
+    check(
+      "Feature: yahoo-pipes-importer, Property 12",
+      fc.property(
+        fc.array(genStory, { maxLength: 12 }),
+        fc.array(genRule, { minLength: 1, maxLength: 4 }),
+        fc.constantFrom("and", "or"),
+        (stories, rules, combine) => {
+          const seeded = stories.map((s, i) => ({ ...s, idx: i }));
+          const run = (mode: string): number[] => {
+            const result = importYahooPipe(pipeFor(mode, combine, rules), { seedRecords: seeded });
+            if (!result.ok) throw new Error(result.error.message);
+            assertDeepEqual(importYahooPipe(pipeFor(mode, combine, rules), { seedRecords: seeded }), result, "repeat import");
+            if (result.validationErrors.length > 0) throw new Error(JSON.stringify(result.validationErrors));
+            const executed = executePipe(result.graph);
+            if (executed.errors.length > 0) throw new Error(JSON.stringify(executed.errors));
+            return (executed.output as { records: Record[] }).records.map((r) => r.idx as number);
+          };
+          const permitted = run("permit");
+          const blocked = run("block");
+          assertDeepEqual([...permitted, ...blocked].sort((a, b) => a - b), seeded.map((s) => s.idx), "permit + block partition");
+        },
+      ),
+    );
+  });
 });
