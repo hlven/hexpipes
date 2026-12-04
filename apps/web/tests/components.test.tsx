@@ -247,6 +247,52 @@ describe('Test MCP', () => {
   });
 });
 
+describe('Yahoo! Pipes resurrection', () => {
+  it('resurrects the 2008 pipe from the tray, shows the migration card, and passes Test MCP', async () => {
+    const { store } = renderStudio();
+    const tray = screen.getByRole('complementary', { name: 'Module tray' });
+    fireEvent.click(within(tray).getByRole('button', { name: 'Resurrect 2008 Yahoo! Pipe' }));
+    const state = store.getState();
+    expect(state.graph.id).toBe('TechFeedAggregator2008');
+    expect(state.validationErrors).toEqual([]);
+    expect(state.selection).toBeNull();
+
+    const xray = screen.getByTestId('xray-tab');
+    const card = within(xray).getByTestId('resurrection-card');
+    expect(within(card).getByText('Resurrected from Yahoo! Pipes (2008)')).toBeInTheDocument();
+    expect(within(card).getByText('8 sw-* → 7 HEXPIPES nodes')).toBeInTheDocument();
+    expect(within(card).getByText('http://news.ycombinator.com/rss')).toBeInTheDocument();
+    expect(within(card).getByText('0 warnings · ready for MCP export')).toBeInTheDocument();
+    expect(within(card).getByText('Original Yahoo! Pipes JSON (PIPE.working)')).toBeInTheDocument();
+    const legacy = card.querySelector('.resurrection__legacy pre')?.textContent ?? '';
+    expect(legacy).toContain('"modules"');
+    expect(legacy).toContain('"wires"');
+    expect(legacy).toContain('"RULE_1_value"');
+    // The header shortcut hides while the resurrected pipe is shown.
+    expect(within(xray).queryByRole('button', { name: 'Resurrect 2008 Yahoo! Pipe' })).toBeNull();
+
+    await act(async () => {
+      fireEvent.click(within(card).getByRole('button', { name: 'Test resurrected MCP' }));
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(screen.getByRole('tab', { name: 'Test MCP' })).toHaveAttribute('aria-selected', 'true');
+    const pane = screen.getByTestId('mcp-tab');
+    for (const method of ['initialize', 'notifications/initialized', 'tools/list', 'tools/call']) {
+      expect(within(pane).getByTestId('mcp-step-' + method)).toHaveClass('is-ok');
+    }
+    expect(within(pane).getByText('Parity verified')).toBeInTheDocument();
+  });
+
+  it('offers the shortcut on a preset overview and clears the card when a preset loads', () => {
+    renderStudio();
+    const xray = () => screen.getByTestId('xray-tab');
+    fireEvent.click(within(xray()).getByRole('button', { name: 'Resurrect 2008 Yahoo! Pipe' }));
+    expect(within(xray()).getByTestId('resurrection-card')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'HN signal' }));
+    expect(within(xray()).queryByTestId('resurrection-card')).toBeNull();
+  });
+});
+
 describe('live data', () => {
   it('shows the live GitHub repository panel on the GitHub triage overview only', () => {
     renderStudio();

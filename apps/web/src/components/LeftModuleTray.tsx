@@ -1,6 +1,6 @@
 // Module tray: drag a kind onto the canvas, or click to drop it at the view centre.
 import { useRef } from 'react';
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { History, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import type { NodeKind } from '@hexpipes/engine';
 import { KIND_META, TRAY_GROUPS } from '../lib/nodeKinds';
 import { KindIcon } from '../lib/icons';
@@ -83,6 +83,22 @@ export function LeftModuleTray() {
             })}
           </div>
         ))}
+      </div>
+      <div className="tray__resurrect">
+        <button
+          type="button"
+          className={'resurrect-btn' + (collapsed ? ' resurrect-btn--icon' : '')}
+          onClick={() => {
+            store.dispatch({ type: 'resurrectYahooPipe' });
+            ui.show('xray');
+            if (ui.soundOn) playPatchClick('tap');
+          }}
+          aria-label="Resurrect 2008 Yahoo! Pipe"
+          title="Import a classic 2008 Yahoo! Pipes JSON export and rebuild it as a HEXPIPES pipe"
+        >
+          <History size={15} strokeWidth={1.75} aria-hidden="true" />
+          {!collapsed ? <span>Resurrect 2008 Yahoo! Pipe</span> : null}
+        </button>
       </div>
       {!collapsed ? (
         <dl className="tray__keys" aria-label="Keyboard shortcuts">

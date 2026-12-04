@@ -1,7 +1,7 @@
 // X-Ray: telemetry, config editing, and payloads for the selected node or wire.
 // Reads only from the latest ExecutionResult; nothing here re-runs a node.
 import { useState } from 'react';
-import { AlertTriangle, ArrowRight } from 'lucide-react';
+import { AlertTriangle, ArrowRight, History, PlugZap } from 'lucide-react';
 import type { ExecutionResult, Json, PipeGraph, PipeNode, Record, ValidationError } from '@hexpipes/engine';
 import { effectiveParams, useStudio, useStudioStore } from '../state/store';
 import { useUi } from '../state/ui';
@@ -13,6 +13,9 @@ import { formatMs } from '../canvas/NodeLayer';
 import { GitHubLivePanel, HnLiveToggle, NodeConfigEditor } from './NodeConfigEditor';
 import type { SourceTools } from './NodeConfigEditor';
 import { RecordsView } from './RecordsView';
+import { CodeBlock } from './CodeBlock';
+import { CLASSIC_YAHOO_FILE_NAME } from '../io/yahoo';
+import type { Resurrection } from '../io/yahoo';
 import type { RecordsViewMode } from './RecordsView';
 
 function isRecordList(value: unknown): value is Record[] {
@@ -249,8 +252,82 @@ function EdgeInspector(props: { edgeId: string; graph: PipeGraph; result: Execut
   );
 }
 
+/** Migration report for a resurrected Yahoo! Pipes export, beside the live patchbay. */
+function ResurrectionCard(props: { resurrection: Resurrection; graph: PipeGraph }) {
+  const ui = useUi();
+  const { report, legacyJson, fileName } = props.resurrection;
+  const mapped = Object.keys(report.nodeIdMap).length;
+  const classic = fileName === CLASSIC_YAHOO_FILE_NAME;
+  return (
+    <section className="resurrection" aria-label="Yahoo! Pipes resurrection" data-testid="resurrection-card">
+      <div className="resurrection__head">
+        <span className="badge badge--ok">
+          <span className="badge__dot" aria-hidden="true" />
+          {classic ? 'Resurrected from Yahoo! Pipes (2008)' : 'Resurrected from Yahoo! Pipes'}
+        </span>
+        <span className="resurrection__file" title={fileName}>{fileName}</span>
+      </div>
+      <dl className="kv resurrection__kv">
+        <div>
+          <dt>Modules</dt>
+          <dd>
+            {mapped} sw-* → {props.graph.nodes.length} HEXPIPES nodes
+          </dd>
+        </div>
+        <div>
+          <dt>Format</dt>
+          <dd>{report.format === 'pipe-info' ? 'pipe.info?_out=json' : 'modules + wires'}</dd>
+        </div>
+        <div>
+          <dt>Source URLs</dt>
+          <dd>
+            {report.sourceUrls.length === 0 ? (
+              'none'
+            ) : (
+              <ul className="resurrection__urls">
+                {report.sourceUrls.map((url) => (
+                  <li key={url} title={url}>{url}</li>
+                ))}
+              </ul>
+            )}
+          </dd>
+        </div>
+        {report.skippedModules.length ? (
+          <div>
+            <dt>Skipped</dt>
+            <dd>{report.skippedModules.join(', ')}</dd>
+          </div>
+        ) : null}
+      </dl>
+      {report.warnings.length ? (
+        <ul className="resurrection__warnings" aria-label="Migration warnings">
+          {report.warnings.map((w, i) => (
+            <li key={i}>
+              <AlertTriangle size={13} aria-hidden="true" /> {w}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="resurrection__ready">0 warnings · ready for MCP export</p>
+      )}
+      <details className="resurrection__legacy">
+        <summary>Original Yahoo! Pipes JSON (PIPE.working)</summary>
+        <CodeBlock source={legacyJson} lang="json" title="PIPE.working" maxHeight={280} copyLabel="Copy legacy JSON" />
+      </details>
+      <button type="button" className="btn btn--ghost btn--sm btn--mcp resurrection__test" onClick={ui.requestMcpRun}>
+        <PlugZap size={13} aria-hidden="true" />
+        Test resurrected MCP
+      </button>
+    </section>
+  );
+}
+
 function PipeOverview(props: { graph: PipeGraph; result: ExecutionResult }) {
   const { graph, result } = props;
+  const store = useStudioStore();
+  const ui = useUi();
+  const presetId = useStudio((s) => s.presetId);
+  const resurrection = useStudio((s) => (s.resurrection?.graphId === graph.id ? s.resurrection : null));
   const { summary, records } = splitOutput(result.output);
   const totalMs = Object.values(result.nodeTraces).reduce((sum, t) => sum + t.durationMs, 0);
   const sources = graph.nodes.filter((n) => n.kind === 'source');
@@ -258,11 +335,27 @@ function PipeOverview(props: { graph: PipeGraph; result: ExecutionResult }) {
   return (
     <>
       <header className="inspect-head">
-        <div>
+        <div className="inspect-head__main">
           <div className="inspect-head__title">{graph.name}</div>
           <div className="inspect-head__sub">{graph.description}</div>
         </div>
+        {presetId && !resurrection ? (
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm inspect-head__action"
+            aria-label="Resurrect 2008 Yahoo! Pipe"
+            title="Import a classic 2008 Yahoo! Pipes JSON export and rebuild it as a HEXPIPES pipe"
+            onClick={() => {
+              store.dispatch({ type: 'resurrectYahooPipe' });
+              ui.show('xray');
+            }}
+          >
+            <History size={13} aria-hidden="true" />
+            Resurrect 2008
+          </button>
+        ) : null}
       </header>
+      {resurrection ? <ResurrectionCard resurrection={resurrection} graph={graph} /> : null}
       <Telemetry
         cells={[
           { label: 'Sourced', value: result.order.length ? String(inCount) : '—' },

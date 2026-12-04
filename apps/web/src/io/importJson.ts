@@ -1,6 +1,7 @@
 // Pure import helpers: local JSON records and .hexpipe.json pipes.
-import { deserializePipe, validateGraph } from '@hexpipes/engine';
-import type { PipeGraph, Record, ValidationError } from '@hexpipes/engine';
+import { deserializePipe, importYahooPipe, isYahooPipeJson, validateGraph } from '@hexpipes/engine';
+import type { PipeGraph, Record, ValidationError, YahooImportReport } from '@hexpipes/engine';
+import { frameTwoRows, legacyWorkingJson } from './yahoo';
 
 export type ExtractResult = { ok: true; records: Record[]; from: string } | { ok: false; message: string };
 
@@ -42,11 +43,55 @@ export function extractRecords(text: string, fileName: string): ExtractResult {
 }
 
 export type ImportPipeResult =
-  | { ok: true; graph: PipeGraph; errors: ValidationError[] }
+  | {
+      ok: true;
+      graph: PipeGraph;
+      errors: ValidationError[];
+      /** Set when the file was a Yahoo! Pipes export resurrected through the engine importer. */
+      yahoo?: { report: YahooImportReport; legacyJson: string };
+    }
   | { ok: false; message: string };
 
-/** Loads a .hexpipe.json through the serializer, then reports validator errors. */
-export function importPipeText(text: string, fileName: string): ImportPipeResult {
+export type ImportPipeOptions = {
+  /** Records for legacy Yahoo! `fetch` modules, whose URLs the browser cannot reach. */
+  seedRecords?: Record[];
+};
+
+function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
+  try {
+    return { ok: true, value: JSON.parse(text) as unknown };
+  } catch {
+    return { ok: false };
+  }
+}
+
+/** True when the text is a Yahoo! Pipes export: a `PIPE.working` envelope or a bare `{ modules, wires }` graph. */
+export function looksLikeYahooPipe(text: string): boolean {
+  const parsed = parseJson(text);
+  return parsed.ok && isYahooPipeJson(parsed.value);
+}
+
+/** Resurrects a Yahoo! Pipes export as a framed PipeGraph. */
+export function importYahooText(text: string, fileName: string, options: ImportPipeOptions = {}): ImportPipeResult {
+  const parsed = parseJson(text);
+  if (!parsed.ok) return { ok: false, message: fileName + ' is not valid JSON.' };
+  const result = importYahooPipe(parsed.value, options.seedRecords ? { seedRecords: options.seedRecords } : {});
+  if (!result.ok) return { ok: false, message: fileName + ': ' + result.error.message };
+  const graph = frameTwoRows(result.graph);
+  return {
+    ok: true,
+    graph,
+    errors: validateGraph(graph),
+    yahoo: { report: result.report, legacyJson: legacyWorkingJson(parsed.value) },
+  };
+}
+
+/**
+ * Loads a .hexpipe.json through the serializer, then reports validator errors.
+ * A Yahoo! Pipes export is detected and resurrected instead.
+ */
+export function importPipeText(text: string, fileName: string, options: ImportPipeOptions = {}): ImportPipeResult {
+  if (looksLikeYahooPipe(text)) return importYahooText(text, fileName, options);
   const parsed = deserializePipe(text);
   if (!parsed.ok) return { ok: false, message: fileName + ': ' + parsed.error.message };
   const graph = parsed.graph;
@@ -56,13 +101,12 @@ export function importPipeText(text: string, fileName: string): ImportPipeResult
   return { ok: true, graph, errors: validateGraph(graph) };
 }
 
-/** True when the file name or contents look like a pipe rather than raw records. */
+/** True when the file name or contents look like a pipe (native or Yahoo!) rather than raw records. */
 export function looksLikePipe(text: string, fileName: string): boolean {
   if (fileName.endsWith('.hexpipe.json')) return true;
-  try {
-    const value: unknown = JSON.parse(text);
-    return isPlainObject(value) && value.version !== undefined && Array.isArray(value.nodes) && Array.isArray(value.edges);
-  } catch {
-    return false;
-  }
+  const parsed = parseJson(text);
+  if (!parsed.ok) return false;
+  const value = parsed.value;
+  if (isYahooPipeJson(value)) return true;
+  return isPlainObject(value) && value.version !== undefined && Array.isArray(value.nodes) && Array.isArray(value.edges);
 }

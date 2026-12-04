@@ -3,7 +3,7 @@
 // canvas counts and X-Ray telemetry always come from the latest run.
 import { createContext, createElement, useContext, useRef, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
-import { executePipe, validateGraph } from '@hexpipes/engine';
+import { CLASSIC_2008_YAHOO_PIPE_JSON, executePipe, validateGraph } from '@hexpipes/engine';
 import type {
   CompileResult,
   ExecutionResult,
@@ -16,9 +16,12 @@ import type {
   RuntimeParams,
   ValidationError,
 } from '@hexpipes/engine';
-import { DEFAULT_PRESET_ID, clonePresetGraph, findPreset } from '../presets';
+import { DEFAULT_PRESET_ID, clonePresetGraph, findPreset, hnSampleRecords } from '../presets';
 import { KIND_META, createNode, uniqueId } from '../lib/nodeKinds';
-import { extractRecords, importPipeText } from '../io/importJson';
+import { extractRecords, importPipeText, looksLikeYahooPipe } from '../io/importJson';
+import type { ImportPipeResult } from '../io/importJson';
+import { CLASSIC_YAHOO_FILE_NAME } from '../io/yahoo';
+import type { Resurrection } from '../io/yahoo';
 import type { Point } from '../lib/geometry';
 
 export type Selection = { type: 'node'; id: string } | { type: 'edge'; id: string } | null;
@@ -61,6 +64,8 @@ export type SourceFeedMeta = {
   fetchedAt?: number;
 };
 
+export type { Resurrection } from '../io/yahoo';
+
 export type Snapshot = { graph: PipeGraph; params: RuntimeParams; presetId: string | null };
 
 export type StudioState = {
@@ -92,6 +97,8 @@ export type StudioState = {
   /** Increments whenever the canvas should frame the whole graph. */
   fitRequest: number;
   noticeSeq: number;
+  /** The last Yahoo! Pipes import. X-Ray shows its card while that graph is loaded. */
+  resurrection: Resurrection | null;
 };
 
 export type StudioAction =
@@ -106,6 +113,7 @@ export type StudioAction =
   | { type: 'loadPreset'; id: string }
   | { type: 'importJson'; text: string; fileName: string; nodeId?: string }
   | { type: 'importPipe'; text: string; fileName: string }
+  | { type: 'resurrectYahooPipe' }
   | { type: 'liveFetchStart'; nodeId: string }
   | { type: 'liveFetchSuccess'; records: Record[] }
   | { type: 'liveFetchFailure'; message: string }
@@ -268,7 +276,35 @@ export function createInitialState(presetId: string = DEFAULT_PRESET_ID): Studio
     historyKey: null,
     fitRequest: 1,
     noticeSeq: 0,
+    resurrection: null,
   };
+}
+
+function plural(n: number, word: string): string {
+  return n + ' ' + word + (n === 1 ? '' : 's');
+}
+
+/** Replaces the pipe with an imported one (native or resurrected Yahoo!), frames it, and selects nothing. */
+function loadImportedPipe(state: StudioState, imported: ImportPipeResult, fileName: string): StudioState {
+  if (!imported.ok) return { ...state, ...notice(state, 'error', imported.message) };
+  const { graph, errors, yahoo } = imported;
+  const resurrection: Resurrection | null = yahoo ? { ...yahoo, fileName, graphId: graph.id } : null;
+  let message: string;
+  if (yahoo) {
+    message = 'Resurrected ' + plural(Object.keys(yahoo.report.nodeIdMap).length, 'Yahoo! Pipes module') + ' into HEXPIPES';
+    if (errors.length) message += ' with ' + plural(errors.length, 'validation error') + '. See X-Ray.';
+  } else {
+    message = errors.length
+      ? 'Loaded ' + fileName + ' with ' + plural(errors.length, 'validation error') + '. See X-Ray.'
+      : 'Loaded ' + graph.name + ' from ' + fileName;
+  }
+  return commit({ ...state, ...pushHistory(state), liveFetch: LIVE_OFF, sourceFeeds: {}, feedEpoch: state.feedEpoch + 1 }, graph, {}, {
+    presetId: !yahoo && findPreset(graph.id) ? graph.id : null,
+    selection: null,
+    fitRequest: state.fitRequest + 1,
+    resurrection,
+    ...notice(state, errors.length ? 'error' : 'success', message),
+  });
 }
 
 export function studioReducer(state: StudioState, action: StudioAction): StudioState {
@@ -366,10 +402,15 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
         selection: null,
         fitRequest: state.fitRequest + 1,
         notice: null,
+        resurrection: null,
       });
     }
 
     case 'importJson': {
+      // A Yahoo! Pipes export is a pipe, not records: resurrect it instead.
+      if (looksLikeYahooPipe(action.text)) {
+        return loadImportedPipe(state, importPipeText(action.text, action.fileName, { seedRecords: hnSampleRecords() }), action.fileName);
+      }
       const nodeId = action.nodeId ?? targetSourceId(state);
       if (!nodeId) return { ...state, ...notice(state, 'error', 'Add a source node before importing ' + action.fileName + '.') };
       const extracted = extractRecords(action.text, action.fileName);
@@ -381,19 +422,11 @@ export function studioReducer(state: StudioState, action: StudioAction): StudioS
       });
     }
 
-    case 'importPipe': {
-      const imported = importPipeText(action.text, action.fileName);
-      if (!imported.ok) return { ...state, ...notice(state, 'error', imported.message) };
-      const message = imported.errors.length
-        ? 'Loaded ' + action.fileName + ' with ' + imported.errors.length + ' validation error' + (imported.errors.length === 1 ? '' : 's') + '. See X-Ray.'
-        : 'Loaded ' + imported.graph.name + ' from ' + action.fileName;
-      return commit({ ...state, ...pushHistory(state), liveFetch: LIVE_OFF, sourceFeeds: {}, feedEpoch: state.feedEpoch + 1 }, imported.graph, {}, {
-        presetId: findPreset(imported.graph.id) ? imported.graph.id : null,
-        selection: null,
-        fitRequest: state.fitRequest + 1,
-        ...notice(state, imported.errors.length ? 'error' : 'success', message),
-      });
-    }
+    case 'importPipe':
+      return loadImportedPipe(state, importPipeText(action.text, action.fileName, { seedRecords: hnSampleRecords() }), action.fileName);
+
+    case 'resurrectYahooPipe':
+      return loadImportedPipe(state, importPipeText(CLASSIC_2008_YAHOO_PIPE_JSON, CLASSIC_YAHOO_FILE_NAME, { seedRecords: hnSampleRecords() }), CLASSIC_YAHOO_FILE_NAME);
 
     case 'liveFetchStart': {
       const backup = state.liveFetch.backup ?? sourceRecords(state.graph, action.nodeId);

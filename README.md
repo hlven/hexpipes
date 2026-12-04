@@ -13,6 +13,7 @@ Built for **Kiroween 2026** — **Resurrection** category.
 Yahoo! Pipes died in 2015, leaving developers without a lightweight, visual, local-first data-plumbing tool. In 2026, AI agents have the inverse problem: feeding raw JSON, issue trackers, CVE feeds, and error logs straight into LLM context burns thousands of tokens and invites silent hallucination on filtering, deduplication, and aggregation.
 
 HEXPIPES bridges both worlds:
+- **Authentic Yahoo! Pipes (2007–2015) JSON Resurrection**: Drop any legacy Yahoo! Pipes JSON export (`PIPE.working` envelope or `{ modules, wires }` with `fetch`, `textinput`, `numberinput`, `filter` `permit`/`block` + `terminal` parameter wiring, `uniq`, `sort`, `truncate`, `rename`, `union`, `_OUTPUT`) directly into `Import JSON` — or click **Resurrect 2008 Yahoo! Pipe** — to translate it into a live HEXPIPES graph, inspect the migration report alongside the original 2008 JSON, and compile it straight into a 2026 MCP server + Kiro Power.
 - **Deterministic visual patchbay**: 9 pure, composable operators (`source`, `param`, `filter`, `transform`, `dedupe`, `sort`, `group`, `union`, `output`) with zero `eval` / `new Function`, color-coded role accent strips, and survival/drop telemetry bars.
 - **Live real-world data connectors**: Pull live open issues from any public GitHub repository (`owner/repo` via `api.github.com`, automatically filtering pull requests and normalizing severity/labels) or live Hacker News front-page stories (`hn.algolia.com`), with session caching and instant bundled fallback.
 - **Live X-Ray & Cycle Guard**: Click any module or conduit to inspect exact `IN → OUT` records, dropped counts, and microsecond latency. Dragging a cycle-forming wire immediately triggers Kahn/Tarjan cycle diagnostics with the exact closed loop path.
@@ -82,11 +83,11 @@ npm run dev
 ```
 Open `http://localhost:5173`.
 
-### Run Full Verification Suite (Build + Strict Typecheck + 349 Tests incl. PBT & E2E Stdio Parity)
+### Run Full Verification Suite (Build + Strict Typecheck + 382 Tests incl. 12 PBT Properties & E2E Stdio Parity)
 ```bash
 npm run verify
 ```
-Run only the `fast-check` Property-Based Testing suite (11 formal properties, P1–P11):
+Run only the `fast-check` Property-Based Testing suite (12 formal properties, P1–P12):
 ```bash
 npm run test:pbt
 # Increase iterations or replay a seed:
@@ -143,10 +144,10 @@ During Property 11 (`Browser-to-MCP output parity`), `fast-check` shrunk a faili
 
 | Package | Test Files | Tests | Highlights |
 | --- | --- | --- | --- |
-| `@hexpipes/engine` | 8 | 103 | 11 `fast-check` PBT properties (P1–P11), browser-safe MCP protocol extraction, cycle oracle, `__proto__` regression, zero-`eval` safety scan, `RUNNER_SOURCE` drift guard |
+| `@hexpipes/engine` | 9 | 128 | 12 `fast-check` PBT properties (P1–P12 incl. Yahoo! Pipes De Morgan `block`/`permit` complementarity), authentic Yahoo! Pipes JSON importer, browser-safe MCP protocol extraction, cycle oracle, `__proto__` regression, zero-`eval` safety scan |
 | `@hexpipes/mcp-server` | 4 | 167 | Official MCP SDK client integration, path-traversal & symlink/error-sanitization guards, real Node stdio E2E parity across all 4 exported `.mjs` servers |
-| `@hexpipes/web` | 5 | 79 | Store reducer & Cycle Guard, live GitHub Issues & HN Algolia timeout/cache/abort tests, Live MCP Console 4-step handshake & UTF-8 savings math, 1440px framing invariants, 20-node/1,000-record perf smoke test (~23 ms) |
-| **Total** | **17** | **349** | **`npm run verify` exits 0** |
+| `@hexpipes/web` | 5 | 87 | Store reducer & Cycle Guard, Yahoo! Pipes auto-import & 2008 resurrection card, live GitHub Issues & HN Algolia timeout/cache/abort tests, Live MCP Console 4-step handshake & UTF-8 savings math, 1440px framing invariants, 20-node/1,000-record perf smoke test (~23 ms) |
+| **Total** | **18** | **382** | **`npm run verify` exits 0** |
 
 ---
 

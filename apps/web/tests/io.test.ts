@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { executePipe, serializePipe } from '@hexpipes/engine';
+import { CLASSIC_2008_YAHOO_PIPE_JSON, executePipe, serializePipe } from '@hexpipes/engine';
 import type { Record } from '@hexpipes/engine';
-import { extractRecords, importPipeText, looksLikePipe } from '../src/io/importJson';
+import { extractRecords, importPipeText, looksLikePipe, looksLikeYahooPipe } from '../src/io/importJson';
 import { HN_ALGOLIA_URL, clearGitHubCache, derivePriority, fetchGitHubIssues, fetchHnHits } from '../src/io/liveFetch';
 import type { GitHubFetchOptions } from '../src/io/liveFetch';
-import { PRESETS } from '../src/presets';
+import { PRESETS, hnSampleRecords } from '../src/presets';
 import { createStudioStore } from '../src/state/store';
 import { fetchGitHubLive } from '../src/state/actions';
 
@@ -291,5 +291,71 @@ describe('live GitHub feed in the store', () => {
     release();
     await Promise.all([first, second]);
     expect(store.getState().sourceFeeds.issues).toMatchObject({ mode: 'live', label: 'new/repo', error: null });
+  });
+});
+describe('Yahoo! Pipes import', () => {
+  const classic = CLASSIC_2008_YAHOO_PIPE_JSON;
+  const working = (JSON.parse(JSON.parse(classic).PIPE.working) as { modules: unknown[]; wires: unknown[] });
+
+  it('detects both the PIPE.working envelope and a bare { modules, wires } graph', () => {
+    expect(looksLikeYahooPipe(classic)).toBe(true);
+    expect(looksLikeYahooPipe(JSON.stringify(working))).toBe(true);
+    expect(looksLikePipe(classic, 'old.json')).toBe(true);
+    expect(looksLikeYahooPipe('[{"a":1}]')).toBe(false);
+  });
+
+  it('resurrects the envelope with seed records, two-row framing, and the legacy JSON', () => {
+    const result = importPipeText(classic, 'old.json', { seedRecords: hnSampleRecords() });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.errors).toEqual([]);
+    expect(result.yahoo?.report.format).toBe('pipe-info');
+    expect(result.yahoo?.report.sourceUrls).toEqual(['http://news.ycombinator.com/rss', 'http://www.reddit.com/r/programming/.rss']);
+    expect(JSON.parse(result.yahoo?.legacyJson ?? '')).toEqual(working);
+    const flowRows = new Set(result.graph.nodes.filter((n) => n.kind !== 'param').map((n) => n.position?.y));
+    expect(flowRows.size).toBe(2);
+    const output = executePipe(result.graph).output as { records?: Record[] } | Record[];
+    expect((Array.isArray(output) ? output : output.records ?? []).length).toBe(10);
+  });
+
+  it('frames a bare working graph the same way', () => {
+    const result = importPipeText(JSON.stringify(working), 'working.json');
+    expect(result.ok && result.yahoo?.report.format).toBe('working');
+  });
+
+  it('auto-imports Yahoo! JSON through importPipe and importJson, then clears on preset or native import', () => {
+    const store = createStudioStore();
+    store.dispatch({ type: 'importPipe', text: classic, fileName: 'old.json' });
+    let state = store.getState();
+    expect(state.resurrection?.fileName).toBe('old.json');
+    expect(state.resurrection?.graphId).toBe(state.graph.id);
+    expect(state.validationErrors).toEqual([]);
+    expect(state.selection).toBeNull();
+    expect(state.notice?.message).toBe('Resurrected 8 Yahoo! Pipes modules into HEXPIPES');
+    expect(state.notice?.tone).toBe('success');
+    const source = state.graph.nodes.find((n) => n.kind === 'source');
+    expect(source?.kind === 'source' && source.config.records.length).toBe(32);
+
+    store.dispatch({ type: 'loadPreset', id: 'cve-advisory-digest' });
+    expect(store.getState().resurrection).toBeNull();
+
+    const fit = store.getState().fitRequest;
+    store.dispatch({ type: 'importJson', text: JSON.stringify(working), fileName: 'bare.json' });
+    state = store.getState();
+    expect(state.resurrection?.report.format).toBe('working');
+    expect(state.fitRequest).toBe(fit + 1);
+
+    store.dispatch({ type: 'importPipe', text: serializePipe(PRESETS[0]!.graph), fileName: 'native.hexpipe.json' });
+    expect(store.getState().resurrection).toBeNull();
+  });
+
+  it('resurrects the bundled 2008 pipe in one action', () => {
+    const store = createStudioStore();
+    store.dispatch({ type: 'resurrectYahooPipe' });
+    const state = store.getState();
+    expect(state.graph.id).toBe('TechFeedAggregator2008');
+    expect(state.presetId).toBeNull();
+    expect(state.validationErrors).toEqual([]);
+    expect(state.resurrection?.report.warnings).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 // Bundled presets. The Studio reads the same .hexpipe.json files the workspace
 // MCP server serves, so the two cannot drift.
 import { deserializePipe } from '@hexpipes/engine';
-import type { PipeGraph } from '@hexpipes/engine';
+import type { PipeGraph, Record } from '@hexpipes/engine';
 import githubIssueTriage from '../../../packages/mcp-server/pipes/github-issue-triage.hexpipe.json?raw';
 import cveAdvisoryDigest from '../../../packages/mcp-server/pipes/cve-advisory-digest.hexpipe.json?raw';
 import hnSignalAlchemist from '../../../packages/mcp-server/pipes/hn-signal-alchemist.hexpipe.json?raw';
@@ -106,6 +106,15 @@ export const HN_PRESET_ID = 'hn-signal-alchemist';
 
 export function findPreset(id: string): Preset | undefined {
   return PRESETS.find((p) => p.id === id);
+}
+
+/**
+ * The HN preset's bundled sample stories. Resurrected Yahoo! `fetch` modules
+ * point at 2008 feed URLs the browser cannot reach, so they start with these.
+ */
+export function hnSampleRecords(): Record[] {
+  const source = findPreset(HN_PRESET_ID)?.graph.nodes.find((n) => n.kind === 'source');
+  return source?.kind === 'source' ? structuredClone(source.config.records) : [];
 }
 
 /** A fresh deep copy so edits never touch the bundled preset. */

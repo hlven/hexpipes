@@ -2698,3 +2698,125 @@ kbd {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* ───────────────────────── Yahoo! Pipes resurrection ───────────────────────── */
+
+.tray__resurrect {
+  padding: 10px 8px;
+  border-top: 1px solid var(--line-soft);
+}
+.resurrect-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(217, 138, 60, 0.35);
+  background: rgba(217, 138, 60, 0.07);
+  color: var(--copper);
+  font: 500 12.5px/1.2 var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+.resurrect-btn:hover {
+  border-color: rgba(217, 138, 60, 0.6);
+  background: rgba(217, 138, 60, 0.13);
+}
+.resurrect-btn--icon {
+  justify-content: center;
+  padding: 6px 0;
+}
+.resurrect-btn svg {
+  flex: none;
+}
+
+.inspect-head__main {
+  flex: 1;
+  min-width: 0;
+}
+.inspect-head__action {
+  flex: none;
+  color: var(--copper);
+}
+
+.resurrection {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--patina);
+  background: var(--bg-card);
+  box-shadow: inset 0 1px 0 var(--highlight);
+}
+.resurrection__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.resurrection__file {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink-secondary);
+  font: 400 11px/1 var(--font-mono);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.resurrection__kv div {
+  grid-template-columns: 92px minmax(0, 1fr);
+}
+.resurrection__urls {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.resurrection__urls li {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.resurrection__ready {
+  margin: 0;
+  color: var(--patina);
+  font: 500 12px/1.3 var(--font-mono);
+}
+.resurrection__warnings {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--copper);
+  font-size: 12px;
+}
+.resurrection__warnings li {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+.resurrection__warnings svg {
+  flex: none;
+  margin-top: 2px;
+}
+.resurrection__legacy summary {
+  color: var(--ink-secondary);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.resurrection__legacy summary:hover {
+  color: var(--ink-primary);
+}
+.resurrection__legacy[open] summary {
+  margin-bottom: 8px;
+}
+.resurrection__test {
+  align-self: flex-start;
+}
