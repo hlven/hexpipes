@@ -2,7 +2,14 @@
 import type { Json, ParityReport, PipeGraph, RuntimeParams } from "./types.js";
 import { compareStrings, deepEqual, hashJson, isPlainObject } from "./json.js";
 import { executePipe } from "./execute.js";
-import { GRAPH_BEGIN_MARKER, GRAPH_END_MARKER, RUNNER_BEGIN_MARKER, RUNNER_END_MARKER } from "./compile.js";
+import {
+  GRAPH_BEGIN_MARKER,
+  GRAPH_END_MARKER,
+  PROTOCOL_BEGIN_MARKER,
+  PROTOCOL_END_MARKER,
+  RUNNER_BEGIN_MARKER,
+  RUNNER_END_MARKER,
+} from "./compile.js";
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -39,6 +46,37 @@ export function extractRunnerModule(standaloneSource: string): string {
     sliceBetween(source, GRAPH_BEGIN_MARKER, GRAPH_END_MARKER),
     sliceBetween(source, RUNNER_BEGIN_MARKER, RUNNER_END_MARKER),
     "export { runPipe, GRAPH };",
+    "",
+  ].join("\n");
+}
+
+/** Throws if a code block (runner or protocol, never graph data) touches Node APIs. */
+function assertBrowserSafe(block: string, label: string): void {
+  if (/["'`]node:/.test(block) || /\bprocess\b/.test(block)) {
+    throw new Error("Compiled server " + label + " block references process or node: modules");
+  }
+}
+
+/**
+ * Returns browser-safe ESM text holding the GRAPH, runner, and PROTOCOL blocks
+ * of a compiled `<pipe-id>-mcp.mjs`, exporting
+ * `{ runPipe, GRAPH, TOOL_NAME, INPUT_SCHEMA, handleMcpMessage, resetMcpSession }`.
+ * `handleMcpMessage` is the same code the stdio loop calls, so an in-browser
+ * console replays the exact JSON-RPC behavior of `node <pipe-id>-mcp.mjs`.
+ * Throws if a marker is missing or a code block references `process`/`node:`.
+ */
+export function extractMcpSessionModule(standaloneSource: string): string {
+  const source = standaloneSource.replace(/\r\n?/g, "\n");
+  const runner = sliceBetween(source, RUNNER_BEGIN_MARKER, RUNNER_END_MARKER);
+  const protocol = sliceBetween(source, PROTOCOL_BEGIN_MARKER, PROTOCOL_END_MARKER);
+  assertBrowserSafe(runner, "runner");
+  assertBrowserSafe(protocol, "protocol");
+  return [
+    "// MCP session module extracted from a HEXPIPES standalone MCP server.",
+    sliceBetween(source, GRAPH_BEGIN_MARKER, GRAPH_END_MARKER),
+    runner,
+    protocol,
+    "export { runPipe, GRAPH, TOOL_NAME, INPUT_SCHEMA, handleMcpMessage, resetMcpSession };",
     "",
   ].join("\n");
 }

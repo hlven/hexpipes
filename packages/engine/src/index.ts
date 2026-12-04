@@ -83,4 +83,4 @@ export {
   compileStandaloneMcpServer,
   toolNameFor,
 } from "./compile.js";
-export { compareOutputs, extractRunnerModule, parityCheck } from "./parity.js";
+export { compareOutputs, extractMcpSessionModule, extractRunnerModule, parityCheck } from "./parity.js";

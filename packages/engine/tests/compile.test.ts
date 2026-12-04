@@ -8,11 +8,12 @@ import {
   compileStandaloneMcpServer,
   deriveInputSchema,
   executePipe,
+  extractMcpSessionModule,
   extractRunnerModule,
   parityCheck,
   serializePipe,
 } from "../src/index.js";
-import type { CompiledMcpArtifact, ExecutionResult, Json, PipeGraph } from "../src/index.js";
+import type { CompiledMcpArtifact, ExecutionResult, Json, JsonSchemaObject, PipeGraph } from "../src/index.js";
 import { edge, graphOf, triageGraph } from "./fixtures.js";
 
 type ServerModule = {
@@ -20,6 +21,11 @@ type ServerModule = {
   GRAPH: PipeGraph;
   TOOL_NAME: string;
   handleMcpMessage: (message: unknown) => { [key: string]: Json } | null;
+};
+
+type SessionModule = ServerModule & {
+  INPUT_SCHEMA: JsonSchemaObject;
+  resetMcpSession: () => void;
 };
 
 function compile(graph: PipeGraph = triageGraph()): CompiledMcpArtifact {
@@ -142,6 +148,93 @@ describe("compileStandaloneMcpServer", () => {
     const mod = await importSource<ServerModule>(runnerModule);
     expect(compareOutputs(graph, mod.GRAPH).parity).toBe(true);
     expect(compareOutputs(executePipe(graph).output, mod.runPipe(mod.GRAPH).output).parity).toBe(true);
+  });
+
+  it("extractMcpSessionModule ignores PROTOCOL marker text inside graph string data", async () => {
+    const markers = ["// ---- BEGIN HEXPIPES PROTOCOL ----", "// ---- END HEXPIPES PROTOCOL ----"];
+    const g = triageGraph();
+    const graph: PipeGraph = { ...g, description: "\n" + markers.join("\n") + "\n" };
+    const mod = await importSource<SessionModule>(extractMcpSessionModule(compile(graph).files.standaloneServer.contents));
+    expect(compareOutputs(graph, mod.GRAPH).parity).toBe(true);
+    const list = mod.handleMcpMessage({ jsonrpc: "2.0", id: 1, method: "tools/list" });
+    expect((list?.result as { tools: { description: string }[] }).tools[0]?.description).toBe(graph.description);
+  });
+});
+
+describe("extractMcpSessionModule (in-browser MCP console)", () => {
+  const graph = triageGraph();
+  const server = compile(graph).files.standaloneServer.contents;
+
+  it("wraps TOOL_NAME, INPUT_SCHEMA and handleMcpMessage in a PROTOCOL block free of process and node:", () => {
+    const begin = server.indexOf("\n// ---- BEGIN HEXPIPES PROTOCOL ----\n");
+    const end = server.indexOf("\n// ---- END HEXPIPES PROTOCOL ----\n");
+    expect(begin).toBeGreaterThan(server.indexOf("\n// ---- END HEXPIPES RUNNER ----\n"));
+    expect(end).toBeGreaterThan(begin);
+    const protocol = server.slice(begin, end);
+    for (const name of ["const TOOL_NAME =", "const INPUT_SCHEMA =", "function handleMcpMessage(", "function resetMcpSession("]) {
+      expect(protocol).toContain(name);
+    }
+    expect(protocol).not.toMatch(/node:/);
+    expect(protocol).not.toMatch(/\bprocess\b/);
+    const after = server.slice(end);
+    expect(after).toContain("function mcpStartStdio(");
+    expect(after).toContain("response = handleMcpMessage(message);");
+    expect(after).toContain("export { runPipe, GRAPH, TOOL_NAME, INPUT_SCHEMA, handleMcpMessage, resetMcpSession };");
+  });
+
+  it("contains zero node: or process references", () => {
+    const session = extractMcpSessionModule(server);
+    expect(session).not.toMatch(/["'`]node:/);
+    expect(session).not.toMatch(/\bprocess\b/);
+    expect(session).not.toContain("mcpStartStdio");
+    expect(session).toMatch(/export \{ runPipe, GRAPH, TOOL_NAME, INPUT_SCHEMA, handleMcpMessage, resetMcpSession \};\n$/);
+    expect(extractMcpSessionModule(server.replace(/\n/g, "\r\n"))).toBe(session);
+    expect(() => extractMcpSessionModule(extractRunnerModule(server))).toThrow();
+  });
+
+  it("runs initialize -> notifications/initialized -> tools/list -> tools/call bit-for-bit with executePipe", async () => {
+    const mod = await importSource<SessionModule>(extractMcpSessionModule(server));
+    const full = await importSource<SessionModule>(server);
+    expect(mod.TOOL_NAME).toBe(full.TOOL_NAME);
+    expect(mod.INPUT_SCHEMA).toEqual(deriveInputSchema(graph));
+    const paramSets: Array<Record<string, string | number | boolean>> = [{}, { state: "closed" }, { limit: 1 }];
+    for (const [i, params] of paramSets.entries()) {
+      mod.resetMcpSession();
+      full.resetMcpSession();
+      const sequence: unknown[] = [
+        { jsonrpc: "2.0", id: i * 10 + 1, method: "initialize", params: { protocolVersion: "2025-06-18" } },
+        { jsonrpc: "2.0", method: "notifications/initialized" },
+        { jsonrpc: "2.0", id: "list-" + i, method: "tools/list" },
+        { jsonrpc: "2.0", id: i * 10 + 2, method: "tools/call", params: { name: mod.TOOL_NAME, arguments: params } },
+      ];
+      const replies = sequence.map((m) => mod.handleMcpMessage(m));
+      // The extracted module answers exactly like the full standalone file.
+      expect(JSON.stringify(replies)).toBe(JSON.stringify(sequence.map((m) => full.handleMcpMessage(m))));
+      const [init, notified, list, call] = replies;
+      expect(init).toEqual({
+        jsonrpc: "2.0",
+        id: i * 10 + 1,
+        result: {
+          protocolVersion: "2025-06-18",
+          capabilities: { tools: { listChanged: false } },
+          serverInfo: { name: graph.id, version: "1.0.0" },
+        },
+      });
+      expect(notified).toBeNull();
+      expect(list).toEqual({
+        jsonrpc: "2.0",
+        id: "list-" + i,
+        result: { tools: [{ name: mod.TOOL_NAME, description: graph.description, inputSchema: deriveInputSchema(graph) }] },
+      });
+      expect(call?.id).toBe(i * 10 + 2);
+      const result = call?.result as { content: { type: string; text: string }[]; isError?: boolean };
+      expect(result.isError).toBeUndefined();
+      expect(result.content).toHaveLength(1);
+      expect(result.content[0]?.type).toBe("text");
+      const expected = executePipe(graph, params).output;
+      expect(result.content[0]?.text).toBe(JSON.stringify(expected));
+      expect(compareOutputs(expected, JSON.parse(result.content[0]?.text ?? "null") as Json).parity).toBe(true);
+    }
   });
 });
 

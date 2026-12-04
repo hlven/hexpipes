@@ -16,15 +16,19 @@ export const GRAPH_BEGIN_MARKER = "// ---- BEGIN HEXPIPES GRAPH ----";
 export const GRAPH_END_MARKER = "// ---- END HEXPIPES GRAPH ----";
 export const RUNNER_BEGIN_MARKER = "// ---- BEGIN HEXPIPES RUNNER ----";
 export const RUNNER_END_MARKER = "// ---- END HEXPIPES RUNNER ----";
+export const PROTOCOL_BEGIN_MARKER = "// ---- BEGIN HEXPIPES PROTOCOL ----";
+export const PROTOCOL_END_MARKER = "// ---- END HEXPIPES PROTOCOL ----";
 
 /** MCP tool name: the pipe id with every character outside [A-Za-z0-9_] replaced by `_`. */
 export function toolNameFor(pipeId: string): string {
   return pipeId.replace(/[^A-Za-z0-9_]/g, "_");
 }
 
-// JSON-RPC stdio layer of the emitted file. Plain JavaScript; it calls the
-// embedded runPipe and reads GRAPH, TOOL_NAME, INPUT_SCHEMA.
-const SERVER_SOURCE = `const SERVER_VERSION = ${JSON.stringify(SERVER_VERSION)};
+// Pure JSON-RPC 2.0 protocol layer of the emitted file (inside the PROTOCOL
+// markers, after TOOL_NAME and INPUT_SCHEMA). Plain JavaScript; it calls the
+// embedded runPipe and reads GRAPH, TOOL_NAME, INPUT_SCHEMA. It must never
+// reference `process` or `node:` modules so it also runs in the browser.
+const PROTOCOL_SOURCE = `const SERVER_VERSION = ${JSON.stringify(SERVER_VERSION)};
 const SUPPORTED_PROTOCOL_VERSIONS = ${JSON.stringify(SUPPORTED_PROTOCOL_VERSIONS)};
 let mcpInitialized = false;
 
@@ -109,7 +113,14 @@ function handleMcpMessage(message) {
   }
 }
 
-function mcpStartStdio(createInterface) {
+/** Resets session state so an embedding host (browser console, tests) can replay a fresh session. */
+function resetMcpSession() {
+  mcpInitialized = false;
+}`;
+
+// Node-only stdio transport and entry guard, emitted after the PROTOCOL block.
+// It feeds each stdin line to the same handleMcpMessage.
+const STDIO_SOURCE = `function mcpStartStdio(createInterface) {
   const send = (message) => {
     process.stdout.write(JSON.stringify(message) + "\\n");
   };
@@ -141,7 +152,7 @@ function mcpStartStdio(createInterface) {
   log(GRAPH.id + " MCP server ready on stdio (tool: " + TOOL_NAME + ")");
 }
 
-export { runPipe, GRAPH, TOOL_NAME, INPUT_SCHEMA, handleMcpMessage };
+export { runPipe, GRAPH, TOOL_NAME, INPUT_SCHEMA, handleMcpMessage, resetMcpSession };
 
 // Entry point. No static node: imports, so these exact bytes also load as a
 // browser module (Run Parity) and as an import in tests without touching stdin.
@@ -197,12 +208,15 @@ function renderStandaloneServer(graph: PipeGraph, toolName: string, inputSchema:
     GRAPH_BEGIN_MARKER,
     "const GRAPH = " + jsonToJsLiteral(serializePipe(graph)) + ";",
     GRAPH_END_MARKER,
-    "const TOOL_NAME = " + JSON.stringify(toolName) + ";",
-    "const INPUT_SCHEMA = " + jsonToJsLiteral(JSON.stringify(inputSchema, null, 2)) + ";",
     RUNNER_BEGIN_MARKER,
     RUNNER_SOURCE.replace(/\n$/, ""),
     RUNNER_END_MARKER,
-    SERVER_SOURCE,
+    PROTOCOL_BEGIN_MARKER,
+    "const TOOL_NAME = " + JSON.stringify(toolName) + ";",
+    "const INPUT_SCHEMA = " + jsonToJsLiteral(JSON.stringify(inputSchema, null, 2)) + ";",
+    PROTOCOL_SOURCE,
+    PROTOCOL_END_MARKER,
+    STDIO_SOURCE,
   ].join("\n");
 }
 
